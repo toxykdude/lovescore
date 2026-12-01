@@ -21,6 +21,7 @@ Built with **React 19 + TypeScript + Vite + Tailwind v4 + Motion + Recharts**, b
    npm run build     # type-checks, then builds to dist/
    ```
    Push the repo to Vercel or Netlify (configs included), set the two env vars from `.env.example`, done. Both configs include the SPA rewrite.
+   **GitHub Pages** is already wired: `.github/workflows/deploy-pages.yml` builds on every push to `main` and publishes to `https://<user>.github.io/<repo>/` (hash routing means no rewrite rules are needed). In the repo settings, Pages → Source must be *GitHub Actions*. Demo mode needs no secrets; to enable Supabase sync add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as repository secrets.
 
 ## Verify it works
 
@@ -77,6 +78,7 @@ Partner A signs up → *Create our room* → shares the 6-letter code (or link/Q
 | **Scoring logic** | Pure functions in `src/lib/scoring.ts` (totals, lead, streaks, kindness ratio, series, recap) — unit-tested and shared by every screen. |
 | **Offline** | Writes that fail for network reasons are queued in `localStorage` and shown immediately with a *Syncing* badge, then flushed when the connection returns. The last room is cached so the scoreboard opens offline. |
 | **PWA** | `vite-plugin-pwa` (Workbox) precaches the app shell; manifest with icons, maskable icon and a *Log a hug* shortcut. Backend traffic is never cached. |
+| **Sub-path hosting** | `BASE_PATH=/repo/` (set by the Pages workflow) rebases every asset, manifest URL and the service-worker scope. Default is `/`. |
 | **Accessibility** | WCAG AA: 44px targets, focus-visible rings, labelled controls, focus-trapped sheets, live regions for score changes, `prefers-reduced-motion` respected (no confetti/shake/animation). Verified with axe on every screen. |
 | **Photos** | Shrunk in the browser to a 1024px JPEG, uploaded to a private Storage bucket scoped by the same couple check. |
 | **Schema** | `supabase/migrations/0001…0004`. The audit log uses `record_id` + `table_name` (instead of `entry_id`) so it can record changes to categories, rewards and the room too. |
