@@ -1,29 +1,59 @@
 // Deterministic demo data so the scoreboard looks alive on first load in demo
 // mode. Same presets and rewards as seed_defaults() in the SQL migration.
 import { DAILY_NEG_CAP, addDays, dayKey, negativeUsedToday, startOfDay } from './scoring'
+import { getLocale, type Locale } from '../i18n'
 import type { Category, Couple, Entry, Player, Reward } from './types'
 
-/** Same defaults as public.seed_defaults() in supabase/migrations/0002. */
-export const DEFAULT_CATEGORIES: Pick<Category, 'name' | 'emoji' | 'default_points' | 'type' | 'sort'>[] = [
-  { name: 'Hug', emoji: '🤗', default_points: 2, type: 'good', sort: 1 },
-  { name: 'Made coffee', emoji: '☕', default_points: 5, type: 'good', sort: 2 },
-  { name: 'Made dinner', emoji: '🍝', default_points: 5, type: 'good', sort: 3 },
-  { name: 'Listened well', emoji: '👂', default_points: 3, type: 'good', sort: 4 },
-  { name: 'Did the chores', emoji: '🧺', default_points: 4, type: 'good', sort: 5 },
-  { name: 'Love note', emoji: '💌', default_points: 3, type: 'good', sort: 6 },
-  { name: 'Surprise gift', emoji: '🎁', default_points: 7, type: 'good', sort: 7 },
-  { name: 'Was late', emoji: '⏰', default_points: -2, type: 'bad', sort: 1 },
-  { name: 'Ignored me', emoji: '📵', default_points: -3, type: 'bad', sort: 2 },
-  { name: 'Snapped', emoji: '💢', default_points: -4, type: 'bad', sort: 3 },
-  { name: 'Forgot our plan', emoji: '🗓️', default_points: -3, type: 'bad', sort: 4 },
-  { name: 'Left a mess', emoji: '🧦', default_points: -2, type: 'bad', sort: 5 },
-]
+export type PresetSeed = Pick<Category, 'name' | 'emoji' | 'default_points' | 'type' | 'sort'>
+export type RewardSeed = Pick<Reward, 'threshold' | 'title' | 'emoji' | 'sort'>
 
-export const DEFAULT_REWARDS: Pick<Reward, 'threshold' | 'title' | 'emoji' | 'sort'>[] = [
-  { threshold: 100, title: 'Loser plans the next date night', emoji: '🍷', sort: 1 },
-  { threshold: 250, title: 'Winner gets breakfast in bed', emoji: '🥞', sort: 2 },
-  { threshold: 500, title: 'A whole lazy Sunday, no chores', emoji: '🛋️', sort: 3 },
-]
+/** Presets a new room starts with, in the room's language (same list as public.seed_defaults() in SQL). */
+const PRESETS: Record<Locale, PresetSeed[]> = {
+  en: [
+    { name: 'Hug', emoji: '🤗', default_points: 2, type: 'good', sort: 1 },
+    { name: 'Made coffee', emoji: '☕', default_points: 5, type: 'good', sort: 2 },
+    { name: 'Made dinner', emoji: '🍝', default_points: 5, type: 'good', sort: 3 },
+    { name: 'Listened well', emoji: '👂', default_points: 3, type: 'good', sort: 4 },
+    { name: 'Did the chores', emoji: '🧺', default_points: 4, type: 'good', sort: 5 },
+    { name: 'Love note', emoji: '💌', default_points: 3, type: 'good', sort: 6 },
+    { name: 'Surprise gift', emoji: '🎁', default_points: 7, type: 'good', sort: 7 },
+    { name: 'Was late', emoji: '⏰', default_points: -2, type: 'bad', sort: 1 },
+    { name: 'Ignored me', emoji: '📵', default_points: -3, type: 'bad', sort: 2 },
+    { name: 'Snapped', emoji: '💢', default_points: -4, type: 'bad', sort: 3 },
+    { name: 'Forgot our plan', emoji: '🗓️', default_points: -3, type: 'bad', sort: 4 },
+    { name: 'Left a mess', emoji: '🧦', default_points: -2, type: 'bad', sort: 5 },
+  ],
+  es: [
+    { name: 'Abrazo', emoji: '🤗', default_points: 2, type: 'good', sort: 1 },
+    { name: 'Preparó café', emoji: '☕', default_points: 5, type: 'good', sort: 2 },
+    { name: 'Preparó la cena', emoji: '🍝', default_points: 5, type: 'good', sort: 3 },
+    { name: 'Escuchó de verdad', emoji: '👂', default_points: 3, type: 'good', sort: 4 },
+    { name: 'Hizo las tareas', emoji: '🧺', default_points: 4, type: 'good', sort: 5 },
+    { name: 'Nota de amor', emoji: '💌', default_points: 3, type: 'good', sort: 6 },
+    { name: 'Regalo sorpresa', emoji: '🎁', default_points: 7, type: 'good', sort: 7 },
+    { name: 'Llegó tarde', emoji: '⏰', default_points: -2, type: 'bad', sort: 1 },
+    { name: 'Me ignoró', emoji: '📵', default_points: -3, type: 'bad', sort: 2 },
+    { name: 'Contestó mal', emoji: '💢', default_points: -4, type: 'bad', sort: 3 },
+    { name: 'Olvidó el plan', emoji: '🗓️', default_points: -3, type: 'bad', sort: 4 },
+    { name: 'Dejó todo sucio', emoji: '🧦', default_points: -2, type: 'bad', sort: 5 },
+  ],
+}
+
+const REWARDS: Record<Locale, RewardSeed[]> = {
+  en: [
+    { threshold: 100, title: 'Loser plans the next date night', emoji: '🍷', sort: 1 },
+    { threshold: 250, title: 'Winner gets breakfast in bed', emoji: '🥞', sort: 2 },
+    { threshold: 500, title: 'A whole lazy Sunday, no chores', emoji: '🛋️', sort: 3 },
+  ],
+  es: [
+    { threshold: 100, title: 'Quien pierda planea la próxima cita', emoji: '🍷', sort: 1 },
+    { threshold: 250, title: 'Desayuno a la cama para quien gane', emoji: '🥞', sort: 2 },
+    { threshold: 500, title: 'Un domingo entero de sofá, sin tareas', emoji: '🛋️', sort: 3 },
+  ],
+}
+
+export const defaultPresets = (locale: Locale = getLocale()): PresetSeed[] => PRESETS[locale] ?? PRESETS.en!
+export const defaultRewards = (locale: Locale = getLocale()): RewardSeed[] => REWARDS[locale] ?? REWARDS.en!
 
 export const DEMO_NOTE = '🌱 demo entry'
 export const DEMO_IDS = {
@@ -52,7 +82,7 @@ export interface DemoRoom {
   entries: Entry[]
 }
 
-export function buildDemoRoom(now = new Date(), seed = 20261201): DemoRoom {
+export function buildDemoRoom(now = new Date(), seed = 20261201, locale: Locale = getLocale()): DemoRoom {
   const rand = rng(seed)
   const pick = <T,>(arr: T[]) => arr[Math.floor(rand() * arr.length)]!
 
@@ -68,12 +98,12 @@ export function buildDemoRoom(now = new Date(), seed = 20261201): DemoRoom {
     { id: DEMO_IDS.alex, couple_id: couple.id, display_name: 'Alex', color: '#e0457b', avatar: '🦊' },
     { id: DEMO_IDS.sam, couple_id: couple.id, display_name: 'Sam', color: '#2f80ed', avatar: '🐼' },
   ]
-  const categories: Category[] = DEFAULT_CATEGORIES.map((c, i) => ({
+  const categories: Category[] = defaultPresets(locale).map((c, i) => ({
     ...c,
     id: `00000000-demo-cat-${String(i).padStart(2, '0')}`,
     couple_id: couple.id,
   }))
-  const rewards: Reward[] = DEFAULT_REWARDS.map((r, i) => ({
+  const rewards: Reward[] = defaultRewards(locale).map((r, i) => ({
     ...r,
     id: `00000000-demo-rwd-${String(i).padStart(2, '0')}`,
     couple_id: couple.id,
@@ -128,7 +158,7 @@ export function buildDemoRoom(now = new Date(), seed = 20261201): DemoRoom {
   const forgiven = bad[bad.length - 2]
   if (disputed) {
     disputed.status = 'disputed'
-    disputed.dispute_note = 'I was stuck on a work call, promise 📞'
+    disputed.dispute_note = locale === 'es' ? 'Estaba en una llamada de trabajo, lo prometo 📞' : 'I was stuck on a work call, promise 📞'
   }
   if (forgiven) {
     forgiven.status = 'forgiven'

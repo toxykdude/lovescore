@@ -236,6 +236,16 @@ describe('guardrails and dispute/forgive flow', () => {
     expect(await db.as(U.a, (tx) => tx.rows('select id from entries'))).toHaveLength(1)
   })
 
+  it('seeds presets and rewards in the room language', async () => {
+    await db.reset()
+    await db.as(U.a, (tx) => tx.rows("select create_couple('Alex', 'es')"))
+    const cats = await db.as(U.a, (tx) => tx.rows<{ name: string }>('select name from categories order by sort, type'))
+    expect(cats.map((c) => c.name)).toContain('Abrazo')
+    expect(cats.map((c) => c.name)).not.toContain('Hug')
+    const rewards = await db.as(U.a, (tx) => tx.rows<{ title: string }>('select title from rewards order by threshold'))
+    expect(rewards[0]!.title).toBe('Quien pierda planea la próxima cita')
+  })
+
   it('publishes the realtime tables', async () => {
     const tables = await db.rows<{ tablename: string }>(
       "select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by tablename",

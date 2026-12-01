@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { recapText, weeklyRecap } from './scoring'
+import { tm } from '../i18n'
 import type { Entry, Player } from './types'
 
 const A: Player = { id: 'a', couple_id: 'c', display_name: 'Ana', color: '#e0457b', avatar: '🦊' }
@@ -29,13 +30,13 @@ describe('weeklyRecap', () => {
     const r = weeklyRecap([mk(A.id, 5, '2026-03-10T10:00:00'), mk(B.id, 7, '2026-03-07T10:00:00', '🎁 Gift')], [A, B], NOW)
     expect(r.topGoodDeed?.entry.category_label).toBe('🎁 Gift')
     expect(r.topGoodDeed?.player.id).toBe(B.id)
-    expect(r.headline).toContain('Ben takes the week with “🎁 Gift” +7')
+    expect(tm(r.headline)).toContain('Ben takes the week with “🎁 Gift” +7')
   })
 
   it('ignores last week when looking for the top deed', () => {
     const r = weeklyRecap([mk(A.id, 50, '2026-03-01T10:00:00')], [A, B], NOW)
     expect(r.topGoodDeed).toBeNull()
-    expect(r.headline).toMatch(/quiet week/)
+    expect(tm(r.headline)).toMatch(/quiet week/)
   })
 
   it('names the most improved partner by kindness ratio', () => {
@@ -48,7 +49,7 @@ describe('weeklyRecap', () => {
     const r = weeklyRecap(entries, [A, B], NOW)
     expect(r.mostImproved?.player.id).toBe(A.id)
     expect(r.mostImproved).toMatchObject({ delta: 50, from: 50, to: 100 })
-    expect(r.headline).toContain('Ana is most improved')
+    expect(tm(r.headline)).toContain('Ana is most improved')
   })
 
   it('reports current streaks, kindness ratio and totals', () => {

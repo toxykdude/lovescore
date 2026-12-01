@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { History as HistoryIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useRoom } from '../state/RoomProvider'
+import { useT } from '../i18n'
 import { PageHeader } from '../components/layout/AppShell'
 import { EmptyState } from '../components/ui/EmptyState'
 import { Segmented } from '../components/ui/Segmented'
@@ -18,7 +19,8 @@ type Kind = 'all' | 'good' | 'bad'
 type State = 'all' | 'active' | 'disputed' | 'forgiven'
 
 export function FeedPage() {
-  useDocumentTitle('Activity')
+  const { t, tc } = useT()
+  useDocumentTitle(t('feed.docTitle'))
   const { room, me, partner, pending } = useRoom()
   const [person, setPerson] = useState<Person>('all')
   const [kind, setKind] = useState<Kind>('all')
@@ -45,23 +47,23 @@ export function FeedPage() {
   return (
     <>
       <PageHeader
-        title="Activity"
+        title={t('feed.title')}
         emoji="📜"
-        subtitle={`${entries.length} entries · ${goodCount} kind`}
+        subtitle={tc('feed.subtitle', entries.length, { good: goodCount })}
         right={
-          <Link to="/history" aria-label="Change history" className="rounded-full p-2 text-muted hover:bg-line hover:text-ink">
+          <Link to="/history" aria-label={t('feed.historyAria')} className="rounded-full p-2 text-muted hover:bg-line hover:text-ink">
             <HistoryIcon className="size-5" aria-hidden />
           </Link>
         }
       />
       <div className="space-y-3">
         <Segmented<Person>
-          label="Person"
+          label={t('feed.person')}
           value={person}
           onChange={setPerson}
           className="w-full"
           options={[
-            { value: 'all', label: 'Everyone' },
+            { value: 'all', label: t('feed.everyone') },
             { value: 'me', label: me.display_name },
             ...(partner ? [{ value: 'partner' as const, label: partner.display_name }] : []),
           ]}
@@ -69,33 +71,33 @@ export function FeedPage() {
         <div className="flex gap-2">
           <div className="flex-1">
             <Segmented<Kind>
-              label="Good or bad"
+              label={t('feed.kind')}
               value={kind}
               onChange={setKind}
               className="w-full"
               options={[
-                { value: 'all', label: 'All' },
-                { value: 'good', label: 'Good' },
-                { value: 'bad', label: 'Not so good' },
+                { value: 'all', label: t('feed.all') },
+                { value: 'good', label: t('feed.good') },
+                { value: 'bad', label: t('feed.bad') },
               ]}
             />
           </div>
-          <div className="w-36">
-            <Select label="Status" hideLabel value={state} onChange={(e) => setState(e.target.value as State)}>
-              <option value="all">Any status</option>
-              <option value="active">Counted</option>
-              <option value="disputed">Disputed</option>
-              <option value="forgiven">Forgiven</option>
+          <div className="w-40">
+            <Select label={t('feed.status')} hideLabel value={state} onChange={(e) => setState(e.target.value as State)}>
+              <option value="all">{t('feed.anyStatus')}</option>
+              <option value="active">{t('feed.counted')}</option>
+              <option value="disputed">{t('feed.disputed')}</option>
+              <option value="forgiven">{t('feed.forgiven')}</option>
             </Select>
           </div>
         </div>
 
         {filtered.length === 0 ? (
-          <EmptyState icon="🌱" title="Nothing here yet" action={undefined}>
-            {entries.length === 0 ? 'Log your first deed from the home screen.' : 'No entries match these filters.'}
+          <EmptyState icon="🌱" title={t('feed.emptyTitle')}>
+            {entries.length === 0 ? t('feed.emptyNoEntries') : t('feed.emptyFiltered')}
           </EmptyState>
         ) : (
-          <ul className="space-y-2" aria-label="Entries">
+          <ul className="space-y-2" aria-label={t('feed.listAria')}>
             <AnimatePresence initial={false}>
               {filtered.map((e) => (
                 <motion.li

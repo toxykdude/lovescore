@@ -2,21 +2,23 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Download, History as HistoryIcon, Plus, Trash2, Pencil, LogOut, RotateCcw, Sparkles, Users, Handshake } from 'lucide-react'
 import { useRoom } from '../state/RoomProvider'
+import { useT } from '../i18n'
 import { PageHeader } from '../components/layout/AppShell'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { Chip } from '../components/ui/Chip'
 import { Segmented } from '../components/ui/Segmented'
 import { Field, EmojiPicker } from '../components/ui/Field'
+import { Avatar } from '../components/ui/Avatar'
+import { LanguageToggle } from '../components/ui/LanguageToggle'
 import { Sheet } from '../components/ui/Sheet'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
-import { Avatar } from '../components/ui/Avatar'
 import { useToast } from '../state/ToastProvider'
 import { exportJson, toCsv, download, stamp } from '../lib/export'
 import { DAILY_NEG_CAP, MAX_POINTS } from '../lib/scoring'
 import { applyTheme, getTheme, watchSystemTheme, type Theme } from '../lib/theme'
 import { supabaseConfigured } from '../lib/repo'
-import { DEFAULT_CATEGORIES, DEMO_NOTE } from '../lib/demo'
+import { DEMO_NOTE } from '../lib/demo'
 import type { Category, CategoryInput, Player, ProfilePatch } from '../lib/types'
 import { mergePending } from './HomePage'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
@@ -24,7 +26,8 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle'
 const COLORS = ['#e0457b', '#2f80ed', '#22a06b', '#f2994a', '#7c5cff', '#0ea5b7', '#d14d4d', '#8a5200']
 
 export function SettingsPage() {
-  useDocumentTitle('Settings')
+  const { t, tc } = useT()
+  useDocumentTitle(t('settings.docTitle'))
   const { room, me, partner, pending, actions, mode, status } = useRoom()
   const toast = useToast()
   const [theme, setTheme] = useState<Theme>(getTheme())
@@ -48,55 +51,60 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" emoji="⚙️" />
+      <PageHeader title={t('settings.title')} emoji="⚙️" />
       <div className="space-y-4">
         <ProfileCard me={me} />
         <PresetsCard categories={room.categories} />
-        <RewardsLinkCard />
+        <Link to="/rewards" className="block rounded-card bg-card p-4 shadow-card hover:brightness-95">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-display text-lg">{t('settings.rewards')}</h2>
+              <p className="text-sm text-muted">{t('settings.rewardsBody')}</p>
+            </div>
+            <span className="text-2xl" aria-hidden>
+              🎁
+            </span>
+          </div>
+        </Link>
         <Card>
-          <h2 className="mb-3 font-display text-lg">Appearance</h2>
+          <h2 className="mb-3 font-display text-lg">{t('settings.appearance')}</h2>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-semibold">{t('common.language')}</span>
+            <LanguageToggle />
+          </div>
           <Segmented<Theme>
-            label="Theme"
+            label={t('settings.theme')}
             value={theme}
-            onChange={(t) => {
-              applyTheme(t)
-              setTheme(t)
+            onChange={(th) => {
+              applyTheme(th)
+              setTheme(th)
             }}
             className="w-full"
             options={[
-              { value: 'light', label: 'Light' },
-              { value: 'dark', label: 'Dark' },
-              { value: 'system', label: 'System' },
+              { value: 'light', label: t('theme.light') },
+              { value: 'dark', label: t('theme.dark') },
+              { value: 'system', label: t('theme.system') },
             ]}
           />
         </Card>
 
         <Card>
-          <h2 className="font-display text-lg">Relationship health</h2>
-          <p className="mt-1 text-sm text-muted">The point is to notice each other, not to win.</p>
+          <h2 className="font-display text-lg">{t('settings.health')}</h2>
+          <p className="mt-1 text-sm text-muted">{t('settings.healthBody')}</p>
           <div className="mt-3 space-y-2">
-            <Button
-              full
-              variant={room.couple.frozen ? 'primary' : 'secondary'}
-              onClick={() => void run(() => actions.setFrozen(!room.couple.frozen))}
-              loading={busy}
-            >
-              <Handshake className="size-4" aria-hidden /> {room.couple.frozen ? 'Lift the peace treaty' : 'Peace treaty (pause scoring)'}
+            <Button full variant={room.couple.frozen ? 'primary' : 'secondary'} onClick={() => void run(() => actions.setFrozen(!room.couple.frozen))} loading={busy}>
+              <Handshake className="size-4" aria-hidden /> {room.couple.frozen ? t('settings.liftPeace') : t('settings.peace')}
             </Button>
-            {room.couple.frozen && room.couple.frozen_by && (
-              <p className="text-xs text-muted">
-                Called by {room.players.find((p) => p.id === room.couple.frozen_by)?.display_name ?? 'your partner'}.
-              </p>
-            )}
+            {room.couple.frozen && room.couple.frozen_by && <p className="text-xs text-muted">{t('settings.peaceCalledBy', { name: room.players.find((p) => p.id === room.couple.frozen_by)?.display_name ?? '' })}</p>}
             <Button full variant="ghost" onClick={() => setConfirm('season')}>
-              <RotateCcw className="size-4" aria-hidden /> Reset season
+              <RotateCcw className="size-4" aria-hidden /> {t('settings.resetSeason')}
             </Button>
-            <p className="text-xs text-muted">Each of you can log at most {DAILY_NEG_CAP} bad points a day. After three bad deeds in a row we suggest a hug.</p>
+            <p className="text-xs text-muted">{t('settings.capInfo', { cap: DAILY_NEG_CAP })}</p>
           </div>
         </Card>
 
         <Card>
-          <h2 className="font-display text-lg">Your data</h2>
+          <h2 className="font-display text-lg">{t('settings.data')}</h2>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <Button variant="secondary" onClick={() => download(`lovescore-${stamp()}.csv`, toCsv(entries, room.players), 'text/csv')}>
               <Download className="size-4" aria-hidden /> CSV
@@ -105,80 +113,71 @@ export function SettingsPage() {
               <Download className="size-4" aria-hidden /> JSON
             </Button>
             <Button variant="ghost" onClick={() => void run(() => actions.loadDemo())} disabled={busy}>
-              <Sparkles className="size-4" aria-hidden /> Load demo data
+              <Sparkles className="size-4" aria-hidden /> {t('settings.loadDemo')}
             </Button>
             <Button variant="ghost" onClick={() => setConfirm('demo-remove')} disabled={busy || demoCount === 0}>
-              <Trash2 className="size-4" aria-hidden /> Remove demo ({demoCount})
+              <Trash2 className="size-4" aria-hidden /> {t('settings.removeDemo', { count: demoCount })}
             </Button>
           </div>
           <Link to="/history" className="mt-3 flex items-center justify-center gap-2 rounded-2xl py-2 text-sm font-semibold text-accent">
-            <HistoryIcon className="size-4" aria-hidden /> Change history
+            <HistoryIcon className="size-4" aria-hidden /> {t('settings.history')}
           </Link>
         </Card>
 
         <Card>
-          <h2 className="font-display text-lg">Account</h2>
+          <h2 className="font-display text-lg">{t('settings.account')}</h2>
           <dl className="mt-2 space-y-1.5 text-sm">
             <div className="flex justify-between gap-2">
-              <dt className="text-muted">Mode</dt>
-              <dd className="font-semibold">{mode === 'local' ? 'Demo (this device)' : 'Synced with Supabase'}</dd>
+              <dt className="text-muted">{t('settings.mode')}</dt>
+              <dd className="font-semibold">{mode === 'local' ? t('settings.modeLocal') : t('settings.modeSupabase')}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-muted">Room code</dt>
+              <dt className="text-muted">{t('settings.roomCode')}</dt>
               <dd className="font-mono font-semibold tracking-widest">{room.couple.invite_code}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-muted">Players</dt>
-              <dd className="font-semibold">{room.players.map((p) => p.display_name).join(' & ') || 'just you'}</dd>
+              <dt className="text-muted">{t('settings.players')}</dt>
+              <dd className="font-semibold">{room.players.length > 1 ? room.players.map((p) => p.display_name).join(' & ') : t('settings.justYou')}</dd>
             </div>
           </dl>
           <div className="mt-3 space-y-2">
             {mode === 'local' && (
-              <Button
-                full
-                variant="secondary"
-                onClick={() => {
-                  if (other) void actions.switchDemoUser(other.id)
-                }}
-                disabled={!other}
-              >
-                <Users className="size-4" aria-hidden /> View as {other?.display_name ?? 'your partner'}
+              <Button full variant="secondary" onClick={() => other && void actions.switchDemoUser(other.id)} disabled={!other}>
+                <Users className="size-4" aria-hidden /> {other ? t('settings.viewAs', { name: other.display_name }) : t('nav.feed')}
               </Button>
             )}
             {supabaseConfigured() ? (
               mode === 'local' ? (
                 <Button full variant="ghost" onClick={() => actions.setMode('supabase')} disabled={status !== 'ready'}>
-                  Connect a real account
+                  {t('settings.connectReal')}
                 </Button>
               ) : (
                 <>
                   <Button full variant="ghost" onClick={() => void run(() => actions.signOut())} loading={busy}>
-                    <LogOut className="size-4" aria-hidden /> Sign out
+                    <LogOut className="size-4" aria-hidden /> {t('settings.signOut')}
                   </Button>
                   <Button full variant="ghost" onClick={() => actions.setMode('local')}>
-                    Try the demo instead
+                    {t('settings.tryDemo')}
                   </Button>
                 </>
               )
             ) : (
-              <p className="text-xs text-muted">Demo mode keeps everything on this device. To sync two phones, add your Supabase URL and anon key (see README).</p>
+              <p className="text-xs text-muted">{t('settings.demoNote')}</p>
             )}
           </div>
         </Card>
 
         <Card className="border border-dashed border-line bg-transparent shadow-none">
-          <p className="text-center text-sm leading-relaxed text-muted">
-            💞 LoveScore is a game for two. It is for fun, and it is not a substitute for talking. If the score ever stings, put the phones down and hug it out.
-          </p>
+          <p className="text-center text-sm leading-relaxed text-muted">{t('settings.disclaimer')}</p>
           <p className="mt-2 text-center text-xs text-muted">v{__APP_VERSION__}</p>
         </Card>
       </div>
 
       <ConfirmDialog
         open={confirm === 'season'}
-        title="Start a new season?"
-        message="Totals restart from zero and rewards become available again. Your history and charts stay — nothing is deleted."
-        confirmLabel="New season"
+        title={t('settings.seasonTitle')}
+        message={t('settings.seasonMsg')}
+        confirmLabel={t('settings.seasonConfirm')}
         onClose={() => setConfirm(null)}
         onConfirm={() => {
           void run(() => actions.resetSeason())
@@ -187,15 +186,15 @@ export function SettingsPage() {
       />
       <ConfirmDialog
         open={confirm === 'demo-remove'}
-        title="Remove demo entries?"
-        message={`${demoCount} demo entries will be deleted. Anything you logged yourself stays.`}
-        confirmLabel="Remove demo data"
+        title={t('settings.demoTitle')}
+        message={t('settings.demoMsg', { count: demoCount })}
+        confirmLabel={t('settings.demoConfirm')}
         danger
         onClose={() => setConfirm(null)}
         onConfirm={() => {
           void run(async () => {
             const n = await actions.removeDemo()
-            if (n !== null) toast.show(`Removed ${n} demo entries`, 'good')
+            if (n !== null) toast.show(tc('settings.demoRemoved', n), 'good')
           })
           setConfirm(null)
         }}
@@ -204,24 +203,9 @@ export function SettingsPage() {
   )
 }
 
-function RewardsLinkCard() {
-  return (
-    <Link to="/rewards" className="block rounded-card bg-card p-4 shadow-card hover:brightness-95">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="font-display text-lg">Rewards</h2>
-          <p className="text-sm text-muted">Milestones and what you win.</p>
-        </div>
-        <span className="text-2xl" aria-hidden>
-          🎁
-        </span>
-      </div>
-    </Link>
-  )
-}
-
 function ProfileCard({ me }: { me: Player }) {
   const { actions } = useRoom()
+  const { t } = useT()
   const toast = useToast()
   const [name, setName] = useState(me.display_name)
   const [color, setColor] = useState(me.color)
@@ -233,28 +217,28 @@ function ProfileCard({ me }: { me: Player }) {
     const patch: ProfilePatch = { display_name: name.trim() || me.display_name, color, avatar }
     const ok = await actions.updateProfile(patch)
     setBusy(false)
-    if (ok) toast.show('Looking good ✨', 'good')
+    if (ok) toast.show(t('settings.savedLookingGood'), 'good')
   }
   return (
     <Card>
       <div className="mb-3 flex items-center gap-3">
         <Avatar player={{ display_name: name, color, avatar }} size="lg" />
         <div>
-          <h2 className="font-display text-lg">Your profile</h2>
-          <p className="text-sm text-muted">Your partner sees this instantly.</p>
+          <h2 className="font-display text-lg">{t('settings.profile')}</h2>
+          <p className="text-sm text-muted">{t('settings.profileBody')}</p>
         </div>
       </div>
       <div className="space-y-3">
-        <Field label="Name" value={name} onChange={(e) => setName(e.target.value)} maxLength={24} />
+        <Field label={t('settings.name')} value={name} onChange={(e) => setName(e.target.value)} maxLength={24} />
         <div>
-          <span className="mb-1.5 block text-sm font-semibold">Colour</span>
-          <div role="radiogroup" aria-label="Colour" className="flex flex-wrap gap-2">
+          <span className="mb-1.5 block text-sm font-semibold">{t('settings.colour')}</span>
+          <div role="radiogroup" aria-label={t('settings.colour')} className="flex flex-wrap gap-2">
             {COLORS.map((c) => (
               <button
                 key={c}
                 role="radio"
                 aria-checked={color.toLowerCase() === c}
-                aria-label={`Colour ${c}`}
+                aria-label={t('settings.colourAria', { color: c })}
                 onClick={() => setColor(c)}
                 className={`size-9 rounded-full transition-transform ${color.toLowerCase() === c ? 'scale-110 ring-2 ring-ink ring-offset-2 ring-offset-card' : ''}`}
                 style={{ background: c }}
@@ -263,11 +247,11 @@ function ProfileCard({ me }: { me: Player }) {
           </div>
         </div>
         <div>
-          <span className="mb-1.5 block text-sm font-semibold">Avatar</span>
-          <EmojiPicker value={avatar} onChange={setAvatar} label="Avatar emoji" />
+          <span className="mb-1.5 block text-sm font-semibold">{t('settings.avatar')}</span>
+          <EmojiPicker value={avatar} onChange={setAvatar} label={t('settings.avatarAria')} />
         </div>
         <Button full onClick={() => void save()} loading={busy} disabled={!dirty}>
-          Save profile
+          {t('settings.saveProfile')}
         </Button>
       </div>
     </Card>
@@ -276,6 +260,7 @@ function ProfileCard({ me }: { me: Player }) {
 
 function PresetsCard({ categories }: { categories: Category[] }) {
   const { actions } = useRoom()
+  const { t } = useT()
   const [editing, setEditing] = useState<Category | null>(null)
   const [creating, setCreating] = useState(false)
   const save = async (input: CategoryInput) => {
@@ -290,10 +275,10 @@ function PresetsCard({ categories }: { categories: Category[] }) {
     <Card>
       <div className="mb-2 flex items-center justify-between">
         <div>
-          <h2 className="font-display text-lg">Presets & points</h2>
-          <p className="text-sm text-muted">What a tap logs. Points can be anything from 1 to {MAX_POINTS}.</p>
+          <h2 className="font-display text-lg">{t('settings.presets')}</h2>
+          <p className="text-sm text-muted">{t('settings.presetsBody', { max: MAX_POINTS })}</p>
         </div>
-        <Button size="sm" onClick={() => setCreating(true)} aria-label="New preset">
+        <Button size="sm" onClick={() => setCreating(true)} aria-label={t('settings.newPresetAria')}>
           <Plus className="size-4" aria-hidden />
         </Button>
       </div>
@@ -308,7 +293,7 @@ function PresetsCard({ categories }: { categories: Category[] }) {
               {c.default_points > 0 ? '+' : ''}
               {c.default_points}
             </Chip>
-            <button onClick={() => setEditing(c)} aria-label={`Edit ${c.name}`} className="rounded-full p-2 text-muted hover:bg-line hover:text-ink">
+            <button onClick={() => setEditing(c)} aria-label={t('settings.editPresetAria', { name: c.name })} className="rounded-full p-2 text-muted hover:bg-line hover:text-ink">
               <Pencil className="size-4" aria-hidden />
             </button>
           </li>
@@ -332,6 +317,7 @@ function CategorySheet({
   onSave: (input: CategoryInput) => Promise<boolean>
   onDelete: (id: string) => Promise<boolean>
 }) {
+  const { t } = useT()
   const [name, setName] = useState('')
   const [emoji, setEmoji] = useState('✨')
   const [points, setPoints] = useState(3)
@@ -353,42 +339,42 @@ function CategorySheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title={category ? 'Edit preset' : 'New preset'}
+      title={category ? t('settings.presetEdit') : t('settings.presetNew')}
       footer={
         <>
           {category && (
             <Button variant="danger" onClick={() => void onDelete(category.id).then(onClose)} disabled={busy}>
-              <Trash2 className="size-4" aria-hidden /> Delete
+              <Trash2 className="size-4" aria-hidden /> {t('common.delete')}
             </Button>
           )}
           <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button onClick={() => void submit()} loading={busy} disabled={!name.trim() || points === 0}>
-            Save
+            {t('common.save')}
           </Button>
         </>
       }
     >
       <div className="space-y-4">
-        <Field label="Name" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} />
+        <Field label={t('settings.name')} value={name} onChange={(e) => setName(e.target.value)} maxLength={30} />
         <div>
-          <span className="mb-1.5 block text-sm font-semibold">Emoji</span>
-          <EmojiPicker value={emoji} onChange={setEmoji} label="Preset emoji" />
+          <span className="mb-1.5 block text-sm font-semibold">{t('settings.presetEmoji')}</span>
+          <EmojiPicker value={emoji} onChange={setEmoji} label={t('settings.presetEmoji')} />
         </div>
         <div>
           <div className="mb-1.5 flex items-center justify-between">
-            <span className="text-sm font-semibold">Points (negative = not so good)</span>
+            <span className="text-sm font-semibold">{t('settings.presetPoints')}</span>
             <span className={`tabular font-display text-2xl ${points > 0 ? 'text-good-text' : 'text-bad-text'}`}>{points > 0 ? `+${points}` : points}</span>
           </div>
-          <input type="range" min={-10} max={10} step={1} value={points} onChange={(e) => setPoints(Number(e.target.value))} aria-label="Default points" className="w-full accent-[var(--accent)]" />
+          <input type="range" min={-10} max={10} step={1} value={points} onChange={(e) => setPoints(Number(e.target.value))} aria-label={t('settings.presetDefaultPoints')} className="w-full accent-[var(--accent)]" />
           <div className="mt-1 flex justify-between text-xs text-muted">
             <span>-10</span>
             <span>0</span>
             <span>+10</span>
           </div>
         </div>
-        {category && DEFAULT_CATEGORIES.some((d) => d.name === category.name) && <p className="text-xs text-muted">Deleting a preset keeps old entries (they keep their label).</p>}
+        {category && <p className="text-xs text-muted">{t('settings.presetDeleteHint')}</p>}
       </div>
     </Sheet>
   )

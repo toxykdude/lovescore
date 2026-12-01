@@ -178,6 +178,38 @@ test.describe('scoreboard', () => {
   })
 })
 
+test.describe('language', () => {
+  test('switches the whole app to Spanish and remembers it', async ({ page }) => {
+    await freshContext(page)
+    await nav(page, 'Settings').click()
+    await page.getByRole('radio', { name: 'Español' }).click()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es')
+    const es = page.getByRole('navigation', { name: 'Principal' })
+    await expect(es.getByRole('link', { name: 'Inicio' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible()
+    await es.getByRole('link', { name: 'Inicio' }).click()
+    await expect(page.getByRole('heading', { name: 'Marcador' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Entrada personalizada/ })).toBeVisible()
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es')
+    // Back to English from the first-run screen language toggle.
+    await es.getByRole('link', { name: 'Ajustes' }).click()
+    await page.getByRole('radio', { name: 'English' }).click()
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  })
+
+  test('Spanish screens have no WCAG A/AA violations', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('lovescore.locale', 'es'))
+    for (const path of ['/', '/feed', '/rewards', '/recap', '/settings', '/history']) {
+      await page.goto(`#${path}`)
+      await page.waitForLoadState('networkidle')
+      await page.waitForTimeout(300)
+      const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+      expect(results.violations.map((v) => v.id), `${path}: ${JSON.stringify(results.violations.map((v) => v.nodes.map((n) => n.html.slice(0, 100))))}`).toEqual([])
+    }
+  })
+})
+
 test.describe('rewards, recap, history', () => {
   test('adds and claims a reward, then sees it in history', async ({ page }) => {
     await freshContext(page)

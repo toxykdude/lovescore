@@ -26,8 +26,8 @@ Built with **React 19 + TypeScript + Vite + Tailwind v4 + Motion + Recharts**, b
 ## Verify it works
 
 ```bash
-npm test            # 82 tests: scoring, recap, export, offline queue, repository contract, SQL + RLS
-npm run test:e2e    # 23 browser tests (Playwright + axe): flows, sync, offline, WCAG, PWA
+npm test            # 90 tests: scoring, recap, i18n, export, offline queue, repository contract, SQL + RLS
+npm run test:e2e    # 25 browser tests (Playwright + axe): flows, sync, offline, language, WCAG, PWA
 ```
 
 - [ ] `npm test` passes. The SQL suite runs against an embedded Postgres (PGlite); set `DATABASE_URL` to run it against a real one.
@@ -38,7 +38,7 @@ npm run test:e2e    # 23 browser tests (Playwright + axe): flows, sync, offline,
 
 | Screen | What you do there |
 |--------|-------------------|
-| **Home** | Both totals, the lead, today/week/month/season toggle, one-tap presets. The *I did it / \<partner\> did it* switch decides who the points land on. |
+| **Home** | Both totals, the lead, today/week/month/season toggle, one-tap presets (English or Spanish). The *I did it / \<partner\> did it* switch decides who the points land on. |
 | **Feed** | Every entry, filter by person, good/bad and status. Tap an entry to dispute, accept, forgive, edit or delete. |
 | **Rewards** | Milestones with progress bars. Whoever hits *Claim* records it; un-claim is always possible. |
 | **Recap** | Automatic weekly summary: top good deed, most improved, streaks, kindness ratio. Share it as text. |
@@ -79,6 +79,7 @@ Partner A signs up → *Create our room* → shares the 6-letter code (or link/Q
 | **Offline** | Writes that fail for network reasons are queued in `localStorage` and shown immediately with a *Syncing* badge, then flushed when the connection returns. The last room is cached so the scoreboard opens offline. |
 | **PWA** | `vite-plugin-pwa` (Workbox) precaches the app shell; manifest with icons, maskable icon and a *Log a hug* shortcut. Backend traffic is never cached. |
 | **Sub-path hosting** | `BASE_PATH=/repo/` (set by the Pages workflow) rebases every asset, manifest URL and the service-worker scope. Default is `/`. |
+| **Languages** | English and Spanish, switchable in Settings and on the first-run screens; remembered per device and applied to dates, `<html lang>`, errors and newly created presets. `src/i18n/en.ts` is the typed source of truth — `es.ts` fails the build if a key is missing, and a new language is one more file in that shape. |
 | **Accessibility** | WCAG AA: 44px targets, focus-visible rings, labelled controls, focus-trapped sheets, live regions for score changes, `prefers-reduced-motion` respected (no confetti/shake/animation). Verified with axe on every screen. |
 | **Photos** | Shrunk in the browser to a 1024px JPEG, uploaded to a private Storage bucket scoped by the same couple check. |
 | **Schema** | `supabase/migrations/0001…0004`. The audit log uses `record_id` + `table_name` (instead of `entry_id`) so it can record changes to categories, rewards and the room too. |

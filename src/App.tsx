@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect } from 'react'
 import { RoomProvider, useRoom } from './state/RoomProvider'
 import { ToastProvider } from './state/ToastProvider'
 import { ErrorBoundary } from './components/layout/ErrorBoundary'
+import { useT } from './i18n'
 import { AppShell } from './components/layout/AppShell'
 import { HomeSkeleton } from './components/ui/Skeleton'
 import { OfflineBanner } from './components/scoreboard/Nudges'
@@ -63,9 +64,10 @@ function ScrollToTop() {
 /** Sends people to the right door: sign in → pair up → room. */
 function RequireRoom() {
   const { status, error, reload } = useRoom()
+  const { t } = useT()
   if (status === 'loading') {
     return (
-      <div className="mx-auto max-w-md px-4 pt-3" aria-busy="true" aria-label="Loading">
+      <div className="mx-auto max-w-md px-4 pt-3" aria-busy="true" aria-label={t('app.loadingAria')}>
         <HomeSkeleton />
       </div>
     )
@@ -78,10 +80,10 @@ function RequireRoom() {
         <div className="text-5xl" aria-hidden>
           📶
         </div>
-        <h1 className="mt-4 font-display text-2xl">Could not load your room</h1>
+        <h1 className="mt-4 font-display text-2xl">{t('app.loadErrorTitle')}</h1>
         <p className="mt-2 text-sm text-muted">{error}</p>
         <Button className="mt-6" onClick={() => void reload()}>
-          Try again
+          {t('common.tryAgain')}
         </Button>
       </div>
     )

@@ -153,31 +153,35 @@ create trigger couples_guard_t before update on public.couples
 -- ---------------------------------------------------------------------------
 -- Defaults for a fresh room
 -- ---------------------------------------------------------------------------
-create function public.seed_defaults(c uuid) returns void
-language sql security definer set search_path = public as $$
+-- Presets and rewards a new room starts with, in the room's language ('en' or 'es').
+-- Mirrors src/lib/demo.ts (PRESETS / REWARDS) for the local backend.
+create function public.seed_defaults(c uuid, lang text default 'en') returns void
+language plpgsql security definer set search_path = public as $$
+declare es boolean := lang = 'es';
+begin
   insert into public.categories(couple_id, name, emoji, default_points, type, sort) values
-    (c, 'Hug',           '🤗',  2, 'good', 1),
-    (c, 'Made coffee',   '☕',  5, 'good', 2),
-    (c, 'Made dinner',   '🍝',  5, 'good', 3),
-    (c, 'Listened well', '👂',  3, 'good', 4),
-    (c, 'Did the chores','🧺',  4, 'good', 5),
-    (c, 'Love note',     '💌',  3, 'good', 6),
-    (c, 'Surprise gift', '🎁',  7, 'good', 7),
-    (c, 'Was late',      '⏰', -2, 'bad',  1),
-    (c, 'Ignored me',    '📵', -3, 'bad',  2),
-    (c, 'Snapped',       '💢', -4, 'bad',  3),
-    (c, 'Forgot our plan','🗓️', -3, 'bad', 4),
-    (c, 'Left a mess',   '🧦', -2, 'bad',  5);
+    (c, case when es then 'Abrazo'             else 'Hug' end,            '🤗',  2, 'good', 1),
+    (c, case when es then 'Preparó café'       else 'Made coffee' end,    '☕',  5, 'good', 2),
+    (c, case when es then 'Preparó la cena'    else 'Made dinner' end,    '🍝',  5, 'good', 3),
+    (c, case when es then 'Escuchó de verdad'  else 'Listened well' end,  '👂',  3, 'good', 4),
+    (c, case when es then 'Hizo las tareas'    else 'Did the chores' end, '🧺',  4, 'good', 5),
+    (c, case when es then 'Nota de amor'       else 'Love note' end,      '💌',  3, 'good', 6),
+    (c, case when es then 'Regalo sorpresa'    else 'Surprise gift' end,  '🎁',  7, 'good', 7),
+    (c, case when es then 'Llegó tarde'        else 'Was late' end,       '⏰', -2, 'bad',  1),
+    (c, case when es then 'Me ignoró'          else 'Ignored me' end,     '📵', -3, 'bad',  2),
+    (c, case when es then 'Contestó mal'       else 'Snapped' end,        '💢', -4, 'bad',  3),
+    (c, case when es then 'Olvidó el plan'     else 'Forgot our plan' end,'🗓️', -3, 'bad', 4),
+    (c, case when es then 'Dejó todo sucio'    else 'Left a mess' end,    '🧦', -2, 'bad',  5);
   insert into public.rewards(couple_id, threshold, title, emoji) values
-    (c, 100, 'Loser plans the next date night', '🍷'),
-    (c, 250, 'Winner gets breakfast in bed',     '🥞'),
-    (c, 500, 'A whole lazy Sunday, no chores',   '🛋️');
-$$;
+    (c, 100, case when es then 'Quien pierda planea la próxima cita'        else 'Loser plans the next date night' end, '🍷'),
+    (c, 250, case when es then 'Desayuno a la cama para quien gane'         else 'Winner gets breakfast in bed' end,     '🥞'),
+    (c, 500, case when es then 'Un domingo entero de sofá, sin tareas'      else 'A whole lazy Sunday, no chores' end,   '🛋️');
+end $$;
 
 -- ---------------------------------------------------------------------------
 -- Pairing (invite-based, max two members)
 -- ---------------------------------------------------------------------------
-create function public.create_couple(p_display_name text) returns public.couples
+create function public.create_couple(p_display_name text, p_locale text default 'en') returns public.couples
 language plpgsql security definer set search_path = public as $$
 declare
   c        public.couples;
@@ -199,7 +203,7 @@ begin
 
   insert into public.users(id, couple_id, display_name)
   values (auth.uid(), c.id, left(btrim(p_display_name), 24));
-  perform public.seed_defaults(c.id);
+  perform public.seed_defaults(c.id, case when p_locale = 'es' then 'es' else 'en' end);
   return c;
 end $$;
 
@@ -226,7 +230,7 @@ begin
   return c;
 end $$;
 
-grant execute on function public.create_couple(text)         to authenticated;
+grant execute on function public.create_couple(text, text) to authenticated;
 grant execute on function public.join_couple(text, text) to authenticated;
 
 -- ---------------------------------------------------------------------------

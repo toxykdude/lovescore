@@ -3,12 +3,14 @@ import { Check, Copy, QrCode, Share2 } from 'lucide-react'
 import QRCode from 'qrcode'
 import { useRoom } from '../../state/RoomProvider'
 import { shareText } from '../../lib/share'
+import { useT } from '../../i18n'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 
 /** Shown while waiting for the partner: code, link, QR, share. */
 export function InviteCard({ code }: { code: string }) {
   const { repo } = useRoom()
+  const { t } = useT()
   const [qr, setQr] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const url = repo.inviteUrl(code)
@@ -23,40 +25,40 @@ export function InviteCard({ code }: { code: string }) {
     }
   }, [url])
 
+  const flashCopied = () => {
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
   const share = async () => {
-    const result = await shareText({ title: 'Join me on LoveScore', text: `Join our LoveScore room 💞 my code is ${code}`, url })
-    if (result === 'copied') {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    }
+    const result = await shareText({ title: t('invite.shareTitle'), text: t('invite.shareText', { code }), url })
+    if (result === 'copied') flashCopied()
   }
 
   return (
     <Card className="text-center">
-      <h2 className="font-display text-xl">Invite your partner</h2>
-      <p className="mt-1 text-sm text-muted">They open the link, or enter the code after signing up. Only the two of you can ever see this room.</p>
-      <p className="mt-4 select-all font-mono text-4xl font-bold tracking-[0.25em]" aria-label={`Invite code ${code}`}>
+      <h2 className="font-display text-xl">{t('invite.title')}</h2>
+      <p className="mt-1 text-sm text-muted">{t('invite.body')}</p>
+      <p className="mt-4 select-all font-mono text-4xl font-bold tracking-[0.25em]" aria-label={t('invite.codeAria', { code })}>
         {code}
       </p>
-      {qr && <img src={qr} alt={`QR code linking to the room (${url})`} className="mx-auto mt-4 size-44 rounded-xl bg-white p-1" width={176} height={176} />}
+      {qr && <img src={qr} alt={t('invite.qrAlt', { url })} className="mx-auto mt-4 size-44 rounded-xl bg-white p-1" width={176} height={176} />}
       <div className="mt-4 grid grid-cols-2 gap-2">
         <Button variant="secondary" onClick={() => void share()}>
-          <Share2 className="size-4" aria-hidden /> Share
+          <Share2 className="size-4" aria-hidden /> {t('invite.share')}
         </Button>
         <Button
           variant="ghost"
           onClick={async () => {
             await navigator.clipboard.writeText(url)
-            setCopied(true)
-            setTimeout(() => setCopied(false), 2000)
+            flashCopied()
           }}
         >
           {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
-          {copied ? 'Copied' : 'Copy link'}
+          {copied ? t('common.copied') : t('common.copyLink')}
         </Button>
       </div>
       <p className="mt-3 inline-flex items-center gap-1 text-xs text-muted">
-        <QrCode className="size-3.5" aria-hidden /> Scan from their phone camera
+        <QrCode className="size-3.5" aria-hidden /> {t('invite.scanHint')}
       </p>
     </Card>
   )

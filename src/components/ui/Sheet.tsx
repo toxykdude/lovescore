@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { X } from 'lucide-react'
+import { useT } from '../../i18n'
 
 /** Bottom sheet on phones, centred dialog on larger screens. Traps focus, closes on Esc/backdrop. */
 export function Sheet({
@@ -21,6 +22,7 @@ export function Sheet({
   const titleId = useId()
   const panel = useRef<HTMLDivElement>(null)
   const reduce = useReducedMotion()
+  const { t } = useT()
 
   useEffect(() => {
     if (!open) return
@@ -80,7 +82,7 @@ export function Sheet({
               <h2 id={titleId} className="font-display text-xl leading-tight">
                 {title}
               </h2>
-              <button onClick={onClose} aria-label="Close" className="-mr-2 -mt-1 rounded-full p-2 text-muted hover:bg-line hover:text-ink">
+              <button onClick={onClose} aria-label={t('common.close')} className="-mr-2 -mt-1 rounded-full p-2 text-muted hover:bg-line hover:text-ink">
                 <X className="size-5" aria-hidden />
               </button>
             </div>

@@ -1,10 +1,12 @@
+import { t } from '../../i18n'
+
 export function Skeleton({ className = '' }: { className?: string }) {
   return <div aria-hidden className={`skeleton ${className}`} />
 }
 
 export function HomeSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading scoreboard" className="space-y-4">
+    <div aria-busy="true" aria-label={t('skeleton.scoreboard')} className="space-y-4">
       <div className="flex justify-center">
         <Skeleton className="h-10 w-64 rounded-full" />
       </div>

@@ -1,35 +1,55 @@
 // Maps database error codes (the "CODE: message" prefix raised by triggers and
-// RPCs in the SQL migrations) to warm, human messages.
+// RPCs in the SQL migrations, and by the local backend) to warm, human messages
+// in the active language.
 import { isNetworkError } from '../queue'
+import { t, type MessageKey } from '../../i18n'
 
-const MESSAGES: Record<string, string> = {
-  PEACE_TREATY: '🕊️ Peace treaty is on. Talk it out, then lift it in Settings.',
-  DAILY_CAP: "That's enough bad points for today. Add a hug? 🤗",
-  ONLY_TARGET: 'Only the person this is about can accept, dispute or forgive.',
-  ONLY_LOGGER: 'Only the person who logged this can change it.',
-  FORGIVE_NEGATIVE_ONLY: 'Only bad deeds can be forgiven.',
-  DISPUTE_NEEDS_NOTE: 'Say a word about why you disagree.',
-  SIGN_LOCKED: "A good deed can't become a bad one (or the other way round).",
-  IMMUTABLE: "Who did what can't be changed. Delete it and log it again.",
-  ROOM_FULL: 'This room already has two people 💞',
-  INVALID_CODE: "That code doesn't match any room.",
-  ALREADY_PAIRED: 'You already share a room.',
-  NEEDS_PARTNER: 'Invite your partner first, then load demo data.',
-  INVALID_STATUS: 'New entries always start active.',
-  NETWORK: "You look offline. We'll sync when you're back 📶",
-}
+const CODES = [
+  'PEACE_TREATY',
+  'DAILY_CAP',
+  'ONLY_TARGET',
+  'ONLY_LOGGER',
+  'FORGIVE_NEGATIVE_ONLY',
+  'DISPUTE_NEEDS_NOTE',
+  'SIGN_LOCKED',
+  'IMMUTABLE',
+  'ROOM_FULL',
+  'INVALID_CODE',
+  'ALREADY_PAIRED',
+  'NEEDS_PARTNER',
+  'INVALID_STATUS',
+  'INVALID_POINTS',
+  'INVALID_NOTE',
+  'INVALID_NAME',
+  'INVALID_REWARD',
+  'NOT_FOUND',
+  'NOT_PAIRED',
+  'UNAUTHENTICATED',
+] as const
+type Code = (typeof CODES)[number]
+
+/** Messages Supabase Auth returns verbatim, mapped to our keys. */
+const AUTH_MESSAGES: Array<[RegExp, MessageKey]> = [
+  [/invalid login credentials/i, 'err.INVALID_CREDENTIALS'],
+  [/email not confirmed/i, 'err.EMAIL_NOT_CONFIRMED'],
+  [/already (registered|exists)/i, 'err.USER_EXISTS'],
+  [/only request this once every/i, 'err.RATE_LIMIT'],
+  [/rate limit/i, 'err.RATE_LIMIT'],
+]
 
 /** The stable code of a database error, or null when it is not one of ours. */
-export function errorCode(err: unknown): string | null {
+export function errorCode(err: unknown): Code | null {
   const msg = err instanceof Error ? err.message : typeof err === 'string' ? err : ''
   const code = msg.split(':')[0]?.trim().toUpperCase() ?? ''
-  return code in MESSAGES ? code : null
+  return (CODES as readonly string[]).includes(code) ? (code as Code) : null
 }
 
 export function friendlyMessage(err: unknown): string {
   const code = errorCode(err)
-  if (code) return MESSAGES[code]!
-  if (isNetworkError(err)) return MESSAGES.NETWORK!
-  if (err instanceof Error && err.message) return err.message
-  return 'Something went wrong. Try again?'
+  if (code) return t(`err.${code}` as MessageKey)
+  if (isNetworkError(err)) return t('err.NETWORK')
+  const msg = err instanceof Error ? err.message : ''
+  const auth = AUTH_MESSAGES.find(([re]) => re.test(msg))
+  if (auth) return t(auth[1])
+  return msg || t('err.generic')
 }

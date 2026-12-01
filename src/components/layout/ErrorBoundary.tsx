@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { t } from '../../i18n'
 
 interface State {
   error: Error | null
@@ -20,10 +21,10 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
         <div className="text-5xl" aria-hidden>
           💔
         </div>
-        <h1 className="mt-4 font-display text-2xl">Something went sideways</h1>
-        <p className="mt-2 text-muted">Nothing was lost. Try again in a moment.</p>
+        <h1 className="mt-4 font-display text-2xl">{t('app.crashTitle')}</h1>
+        <p className="mt-2 text-muted">{t('app.crashBody')}</p>
         <button onClick={() => this.setState({ error: null })} className="mt-6 min-h-11 rounded-2xl bg-ink px-5 font-semibold text-bg">
-          Try again
+          {t('common.tryAgain')}
         </button>
       </div>
     )

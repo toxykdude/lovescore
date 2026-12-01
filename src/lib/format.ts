@@ -1,4 +1,6 @@
-// Small formatting helpers shared by every screen.
+// Small formatting helpers shared by every screen. Dates and phrases follow
+// the active app language (not the browser's).
+import { getLocale, t } from '../i18n'
 
 export const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`)
 
@@ -6,18 +8,18 @@ export const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`)
 export function relativeTime(iso: string, now = new Date()): string {
   const then = new Date(iso)
   const diffMin = Math.round((now.getTime() - then.getTime()) / 60_000)
-  if (diffMin < 1) return 'Just now'
-  if (diffMin < 60) return `${diffMin}m ago`
+  if (diffMin < 1) return t('time.justNow')
+  if (diffMin < 60) return t('time.minutesAgo', { n: diffMin })
   const diffH = Math.round(diffMin / 60)
-  if (diffH < 24 && then.getDate() === now.getDate()) return `${diffH}h ago`
+  if (diffH < 24 && then.getDate() === now.getDate()) return t('time.hoursAgo', { n: diffH })
   const yesterday = new Date(now)
   yesterday.setDate(now.getDate() - 1)
-  if (then.getDate() === yesterday.getDate() && then.getMonth() === yesterday.getMonth()) return 'Yesterday'
-  return then.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  if (then.getDate() === yesterday.getDate() && then.getMonth() === yesterday.getMonth()) return t('time.yesterday')
+  return then.toLocaleDateString(getLocale(), { month: 'short', day: 'numeric' })
 }
 
 export function shortDate(d: Date): string {
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  return d.toLocaleDateString(getLocale(), { month: 'short', day: 'numeric' })
 }
 
 export function weekLabel(start: Date, end: Date): string {
@@ -25,7 +27,7 @@ export function weekLabel(start: Date, end: Date): string {
 }
 
 export function fullDateTime(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+  return new Date(iso).toLocaleString(getLocale(), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 }
 
 export function percent(part: number, total: number): number {

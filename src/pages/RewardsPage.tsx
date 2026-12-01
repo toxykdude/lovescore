@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { useRoom } from '../state/RoomProvider'
+import { useT } from '../i18n'
 import { PageHeader } from '../components/layout/AppShell'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
@@ -16,7 +17,8 @@ import type { Reward, RewardInput } from '../lib/types'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 export function RewardsPage() {
-  useDocumentTitle('Rewards')
+  const { t } = useT()
+  useDocumentTitle(t('rewards.docTitle'))
   const { room, me, pending, actions } = useRoom()
   const confetti = useConfetti()
   const [form, setForm] = useState<{ open: boolean; reward: Reward | null }>({ open: false, reward: null })
@@ -31,88 +33,88 @@ export function RewardsPage() {
   const rewards = [...room.rewards].sort((a, b) => a.threshold - b.threshold)
 
   const claim = async (r: Reward) => {
-    const ok = await actions.claimReward(r.id)
-    if (ok) confetti('big')
+    if (await actions.claimReward(r.id)) confetti('big')
   }
 
   return (
     <>
       <PageHeader
-        title="Rewards"
+        title={t('rewards.title')}
         emoji="🎁"
-        subtitle={leader ? `${leader.display_name} leads the season by ${margin}. First to the line unlocks each one.` : 'Milestones you reach together.'}
+        subtitle={leader ? t('rewards.subtitleLeader', { name: leader.display_name, margin }) : t('rewards.subtitleDefault')}
         right={
-          <Button size="sm" onClick={() => setForm({ open: true, reward: null })} aria-label="New reward">
-            <Plus className="size-4" aria-hidden /> New
+          <Button size="sm" onClick={() => setForm({ open: true, reward: null })} aria-label={t('rewards.newAria')}>
+            <Plus className="size-4" aria-hidden /> {t('rewards.new')}
           </Button>
         }
       />
       {rewards.length === 0 ? (
-        <EmptyState icon="🎁" title="No rewards yet" action={<Button onClick={() => setForm({ open: true, reward: null })}>Add your first reward</Button>}>
-          Agree on something lovely to unlock at 100 points.
+        <EmptyState icon="🎁" title={t('rewards.emptyTitle')} action={<Button onClick={() => setForm({ open: true, reward: null })}>{t('rewards.addFirst')}</Button>}>
+          {t('rewards.emptyBody')}
         </EmptyState>
       ) : (
-        <ul className="space-y-3" aria-label="Rewards">
+        <ul className="space-y-3" aria-label={t('rewards.listAria')}>
           {rewards.map((r) => {
             const unlocked = top >= r.threshold
             const claimedBy = r.claimed_by ? room.players.find((p) => p.id === r.claimed_by) : null
             return (
               <li key={r.id}>
-              <Card className={claimedBy ? 'opacity-80' : ''}>
-                <div className="flex items-start gap-3">
-                  <span className="text-3xl" aria-hidden>
-                    {r.emoji}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <h2 className="font-semibold leading-snug">{r.title}</h2>
-                    <p className="mt-0.5 text-xs text-muted">
-                      at {r.threshold} pts{leader ? ` · ${leader.display_name} is at ${top}` : ''}
-                    </p>
-                    <div className="mt-2">
-                      <ProgressBar value={top} max={r.threshold} tone={unlocked ? 'good' : 'accent'} label={`Progress to ${r.threshold} points`} />
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                      {claimedBy ? (
-                        <span className="inline-flex items-center gap-1 text-sm font-semibold text-good-text">
-                          <Check className="size-4" aria-hidden /> Claimed by {claimedBy.display_name}
-                        </span>
-                      ) : unlocked ? (
-                        <Button variant="good" size="sm" onClick={() => void claim(r)}>
-                          Claim 🎉
-                        </Button>
-                      ) : (
-                        <span className="text-xs text-muted">{r.threshold - top} pts to go</span>
-                      )}
-                      <span className="flex gap-1">
-                        <button onClick={() => setForm({ open: true, reward: r })} aria-label={`Edit ${r.title}`} className="rounded-full p-2 text-muted hover:bg-line hover:text-ink">
-                          <Pencil className="size-4" aria-hidden />
-                        </button>
-                        {claimedBy && (
-                          <button onClick={() => void actions.unclaimReward(r.id)} aria-label={`Un-claim ${r.title}`} className="rounded-full p-2 text-muted hover:bg-line hover:text-ink">
-                            <RotateCcw className="size-4" aria-hidden />
-                          </button>
+                <Card className={claimedBy ? 'opacity-80' : ''}>
+                  <div className="flex items-start gap-3">
+                    <span className="text-3xl" aria-hidden>
+                      {r.emoji}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h2 className="font-semibold leading-snug">{r.title}</h2>
+                      <p className="mt-0.5 text-xs text-muted">
+                        {t('rewards.at', { threshold: r.threshold })}
+                        {leader ? ` · ${t('rewards.leaderAt', { name: leader.display_name, top })}` : ''}
+                      </p>
+                      <div className="mt-2">
+                        <ProgressBar value={top} max={r.threshold} tone={unlocked ? 'good' : 'accent'} label={t('rewards.progressAria', { threshold: r.threshold })} />
+                      </div>
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                        {claimedBy ? (
+                          <span className="inline-flex items-center gap-1 text-sm font-semibold text-good-text">
+                            <Check className="size-4" aria-hidden /> {t('rewards.claimedBy', { name: claimedBy.display_name })}
+                          </span>
+                        ) : unlocked ? (
+                          <Button variant="good" size="sm" onClick={() => void claim(r)}>
+                            {t('rewards.claim')}
+                          </Button>
+                        ) : (
+                          <span className="text-xs text-muted">{t('rewards.toGo', { n: r.threshold - top })}</span>
                         )}
-                        <button onClick={() => setDeleting(r)} aria-label={`Delete ${r.title}`} className="rounded-full p-2 text-muted hover:bg-line hover:text-ink">
-                          <Trash2 className="size-4" aria-hidden />
-                        </button>
-                      </span>
+                        <span className="flex gap-1">
+                          <button onClick={() => setForm({ open: true, reward: r })} aria-label={t('rewards.editAria', { title: r.title })} className="rounded-full p-2 text-muted hover:bg-line hover:text-ink">
+                            <Pencil className="size-4" aria-hidden />
+                          </button>
+                          {claimedBy && (
+                            <button onClick={() => void actions.unclaimReward(r.id)} aria-label={t('rewards.unclaimAria', { title: r.title })} className="rounded-full p-2 text-muted hover:bg-line hover:text-ink">
+                              <RotateCcw className="size-4" aria-hidden />
+                            </button>
+                          )}
+                          <button onClick={() => setDeleting(r)} aria-label={t('rewards.deleteAria', { title: r.title })} className="rounded-full p-2 text-muted hover:bg-line hover:text-ink">
+                            <Trash2 className="size-4" aria-hidden />
+                          </button>
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </Card>
+                </Card>
               </li>
             )
           })}
         </ul>
       )}
-      <p className="mt-4 text-center text-xs text-muted">Rewards reset with each season. Claiming is on your honour — it always is.</p>
+      <p className="mt-4 text-center text-xs text-muted">{t('rewards.footer')}</p>
 
       <RewardSheet open={form.open} reward={form.reward} onClose={() => setForm((f) => ({ ...f, open: false }))} />
       <ConfirmDialog
         open={Boolean(deleting)}
-        title="Remove this reward?"
-        message={deleting ? `“${deleting.title}” disappears from the list. Your points are untouched.` : ''}
-        confirmLabel="Remove"
+        title={t('rewards.removeTitle')}
+        message={deleting ? t('rewards.removeMsg', { title: deleting.title }) : ''}
+        confirmLabel={t('rewards.remove')}
         danger
         onClose={() => setDeleting(null)}
         onConfirm={() => {
@@ -126,6 +128,7 @@ export function RewardsPage() {
 
 function RewardSheet({ open, reward, onClose }: { open: boolean; reward: Reward | null; onClose: () => void }) {
   const { actions } = useRoom()
+  const { t } = useT()
   const [threshold, setThreshold] = useState('100')
   const [title, setTitle] = useState('')
   const [emoji, setEmoji] = useState('🎁')
@@ -147,18 +150,27 @@ function RewardSheet({ open, reward, onClose }: { open: boolean; reward: Reward 
   }
   const emojis = ['🎁', '🍷', '🥞', '🛋️', '🎬', '♨️', '✈️', '💆', '🍰', '🎮', '🌙', '🌸']
   return (
-    <Sheet open={open} onClose={onClose} title={reward ? 'Edit reward' : 'New reward'} footer={
-      <>
-        <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
-        <Button onClick={() => void submit()} loading={busy} disabled={!title.trim() || !(Number(threshold) > 0)}>{reward ? 'Save' : 'Add reward'}</Button>
-      </>
-    }>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={reward ? t('rewards.formEdit') : t('rewards.formNew')}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            {t('common.cancel')}
+          </Button>
+          <Button onClick={() => void submit()} loading={busy} disabled={!title.trim() || !(Number(threshold) > 0)}>
+            {reward ? t('common.save') : t('rewards.addReward')}
+          </Button>
+        </>
+      }
+    >
       <div className="space-y-4">
-        <Field label="Points needed" inputMode="numeric" value={threshold} onChange={(e) => setThreshold(e.target.value.replace(/[^0-9]/g, ''))} />
-        <Field label="What do you win?" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder="Loser plans the next date night" />
+        <Field label={t('rewards.pointsNeeded')} inputMode="numeric" value={threshold} onChange={(e) => setThreshold(e.target.value.replace(/[^0-9]/g, ''))} />
+        <Field label={t('rewards.whatWin')} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder={t('rewards.whatWinPlaceholder')} />
         <div>
-          <span className="mb-1.5 block text-sm font-semibold">Icon</span>
-          <div role="radiogroup" aria-label="Icon" className="flex flex-wrap gap-2">
+          <span className="mb-1.5 block text-sm font-semibold">{t('rewards.icon')}</span>
+          <div role="radiogroup" aria-label={t('rewards.icon')} className="flex flex-wrap gap-2">
             {emojis.map((e) => (
               <button key={e} role="radio" aria-checked={emoji === e} aria-label={e} onClick={() => setEmoji(e)} className={`flex size-10 items-center justify-center rounded-full text-xl ${emoji === e ? 'bg-accent-soft ring-2 ring-accent' : 'bg-line'}`}>
                 <span aria-hidden>{e}</span>

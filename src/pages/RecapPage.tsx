@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Share2, TrendingUp } from 'lucide-react'
 import { useRoom } from '../state/RoomProvider'
 import { useToast } from '../state/ToastProvider'
+import { useT } from '../i18n'
 import { PageHeader } from '../components/layout/AppShell'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
@@ -16,51 +17,53 @@ import { mergePending } from './HomePage'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 export function RecapPage() {
-  useDocumentTitle('Weekly recap')
+  const { t, tc, tm } = useT()
+  useDocumentTitle(t('recap.docTitle'))
   const { room, pending } = useRoom()
   const toast = useToast()
   const [busy, setBusy] = useState(false)
   const entries = useMemo(() => (room ? mergePending(room.entries, pending) : []), [room, pending])
   const recap = useMemo(() => (room ? weeklyRecap(entries, room.players) : null), [entries, room])
   if (!room || !recap) return null
-  const { players } = room
-  const prevTotals = recap.totals
+  const players = room.players
+  const good = entries.filter((e) => e.status === 'active' && e.points > 0 && new Date(e.created_at) >= recap.weekStart).reduce((s, e) => s + e.points, 0)
+  const bad = entries.filter((e) => e.status === 'active' && e.points < 0 && new Date(e.created_at) >= recap.weekStart).reduce((s, e) => s - e.points, 0)
 
   const share = async () => {
     setBusy(true)
-    const result = await shareText({ title: 'Our LoveScore week', text: recapText(recap, players) })
+    const result = await shareText({ title: 'LoveScore', text: recapText(recap, players) })
     setBusy(false)
-    toast.show(result === 'shared' ? 'Shared 💞' : result === 'copied' ? 'Copied to clipboard' : 'Could not share', result === 'failed' ? 'bad' : 'good')
+    toast.show(result === 'shared' ? t('recap.sharedToast') : result === 'copied' ? t('recap.copiedToast') : t('recap.shareFailed'), result === 'failed' ? 'bad' : 'good')
   }
 
   return (
     <>
       <PageHeader
-        title="Weekly recap"
+        title={t('recap.title')}
         emoji="💌"
         subtitle={weekLabel(recap.weekStart, recap.weekEnd)}
         right={
           <Button size="sm" variant="secondary" onClick={() => void share()} loading={busy}>
-            <Share2 className="size-4" aria-hidden /> Share
+            <Share2 className="size-4" aria-hidden /> {t('recap.share')}
           </Button>
         }
       />
       <div className="space-y-3">
         <Card className="border border-accent/20 bg-accent-soft/40 shadow-none">
-          <p className="font-display text-xl leading-snug">{recap.headline}</p>
+          <p className="font-display text-xl leading-snug">{tm(recap.headline)}</p>
           <p className="mt-1 text-sm text-muted">
-            {recap.goodCount} kind deed{recap.goodCount === 1 ? '' : 's'} and {recap.badCount} to talk about.
+            {tc('recap.deeds', recap.goodCount)} {t('recap.and')} {t('recap.talk', { bad: recap.badCount })}
           </p>
         </Card>
 
         {recap.topGoodDeed && (
           <Card>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted">Top good deed</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('recap.topGoodDeed')}</p>
             <div className="mt-2 flex items-center gap-3">
               <Avatar player={recap.topGoodDeed.player} />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">{recap.topGoodDeed.entry.category_label ?? 'A kind deed'}</p>
-                <p className="text-sm text-muted">by {recap.topGoodDeed.player.display_name}</p>
+                <p className="truncate font-semibold">{recap.topGoodDeed.entry.category_label ?? t('entry.custom')}</p>
+                <p className="text-sm text-muted">{t('recap.by', { name: recap.topGoodDeed.player.display_name })}</p>
               </div>
               <span className="tabular font-display text-2xl text-good-text">{signed(recap.topGoodDeed.entry.points)}</span>
             </div>
@@ -73,10 +76,10 @@ export function RecapPage() {
               <TrendingUp className="size-5" aria-hidden />
             </span>
             <div className="flex-1">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Most improved</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('recap.mostImproved')}</p>
               <p className="font-semibold">{recap.mostImproved.player.display_name}</p>
             </div>
-            <Chip tone="good">+{recap.mostImproved.delta} kindness</Chip>
+            <Chip tone="good">{t('recap.kindnessDelta', { delta: recap.mostImproved.delta })}</Chip>
           </Card>
         )}
 
@@ -87,27 +90,21 @@ export function RecapPage() {
                 <Avatar player={p} />
               </div>
               <p className="mt-1 truncate font-semibold">{p.display_name}</p>
-              <p className="tabular font-display text-3xl">{signed(prevTotals[p.id] ?? 0)}</p>
-              <p className="mt-1 text-xs text-muted">this week</p>
+              <p className="tabular font-display text-3xl">{signed(recap.totals[p.id] ?? 0)}</p>
+              <p className="mt-1 text-xs text-muted">{t('recap.thisWeek')}</p>
               <Chip tone={recap.streaks[p.id]! > 0 ? 'accent' : 'neutral'} className="mt-2">
-                🔥 {recap.streaks[p.id]}-day streak
+                {t('recap.streak', { n: recap.streaks[p.id] ?? 0 })}
               </Chip>
             </Card>
           ))}
         </div>
 
         <Card>
-          <KindnessDonut
-            good={entries.filter((e) => e.status === 'active' && e.points > 0 && new Date(e.created_at) >= recap.weekStart).reduce((s, e) => s + e.points, 0)}
-            bad={entries.filter((e) => e.status === 'active' && e.points < 0 && new Date(e.created_at) >= recap.weekStart).reduce((s, e) => s - e.points, 0)}
-            label="kindness ratio"
-            center={recap.kindness === null ? '–' : `${recap.kindness}%`}
-            caption={kindnessLabel(recap.kindness)}
-          />
+          <KindnessDonut good={good} bad={bad} label={t('recap.kindnessShort')} center={recap.kindness === null ? '–' : `${recap.kindness}%`} caption={kindnessLabel(recap.kindness)} />
         </Card>
 
         <Link to="/stats" className="block rounded-card bg-card py-3 text-center text-sm font-semibold text-muted shadow-card hover:text-ink">
-          See points over time →
+          {t('recap.seeOverTime')}
         </Link>
       </div>
     </>

@@ -22,6 +22,7 @@ import type {
 import { errorCode, friendlyMessage } from './errors'
 import { fail, ok, type Repository, type Result } from './types'
 import { newId } from '../id'
+import { getLocale } from '../../i18n'
 
 const QUEUE_KEY = 'lovescore.queue.v1'
 const BUCKET = 'photos'
@@ -123,7 +124,7 @@ export class SupabaseRepository implements Repository {
     }
   }
   async createRoom(displayName: string): Promise<Result<Couple>> {
-    const { data, error } = await this.client.rpc('create_couple', { p_display_name: displayName })
+    const { data, error } = await this.client.rpc('create_couple', { p_display_name: displayName, p_locale: getLocale() })
     return error ? fail(friendlyMessage(error)) : ok(data as unknown as Couple)
   }
   async joinRoom(code: string, displayName: string): Promise<Result<Couple>> {
@@ -145,7 +146,7 @@ export class SupabaseRepository implements Repository {
   // ------------------------------------------------------------------ profile
   async updateProfile(patch: ProfilePatch): Promise<Result> {
     const uid = await this.uid()
-    if (!uid) return fail('Not signed in')
+    if (!uid) return fail('UNAUTHENTICATED: sign in first')
     const { error } = await this.client.from('users').update(patch).eq('id', uid)
     return error ? fail(friendlyMessage(error)) : ok(undefined)
   }
@@ -154,7 +155,7 @@ export class SupabaseRepository implements Repository {
   async addEntry(input: NewEntryInput): Promise<Result<Entry>> {
     const uid = await this.uid()
     const cid = await this.requireCouple().catch(() => null)
-    if (!uid || !cid) return fail('Not paired yet')
+    if (!uid || !cid) return fail('NOT_PAIRED: join a room first')
     const id = newId()
     const now = new Date().toISOString()
     const row = {

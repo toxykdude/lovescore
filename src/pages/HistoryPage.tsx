@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useRoom } from '../state/RoomProvider'
+import { useT } from '../i18n'
 import { PageHeader } from '../components/layout/AppShell'
 import { Card } from '../components/ui/Card'
 import { Chip } from '../components/ui/Chip'
 import { Skeleton } from '../components/ui/Skeleton'
 import { EmptyState } from '../components/ui/EmptyState'
 import { Avatar } from '../components/ui/Avatar'
-import { describeAudit } from '../lib/audit'
+import { auditKindKey, describeAudit } from '../lib/audit'
 import { relativeTime } from '../lib/format'
 import type { AuditRow } from '../lib/types'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
@@ -15,7 +16,8 @@ const kindTone = { log: 'good', status: 'accent', edit: 'info', delete: 'bad', r
 
 /** Every insert, edit and delete, for both partners. Nothing is silent. */
 export function HistoryPage() {
-  useDocumentTitle('History')
+  const { t } = useT()
+  useDocumentTitle(t('history.docTitle'))
   const { room, actions } = useRoom()
   const [rows, setRows] = useState<AuditRow[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -24,28 +26,29 @@ export function HistoryPage() {
     actions
       .loadAudit()
       .then((r) => alive && setRows(r))
-      .catch((e) => alive && setError(e instanceof Error ? e.message : 'Could not load history'))
+      .catch(() => alive && setError(t('history.loadError')))
     return () => {
       alive = false
     }
-  }, [actions, room?.entries.length])
+    // Reload when the data changes; language changes re-render with the new `t`.
+  }, [actions, room?.entries.length, t])
 
   return (
     <>
-      <PageHeader title="History" emoji="🧾" subtitle="Every change either of you makes, in the open." />
-      {error && <Card role="alert">{error}</Card>}
+      <PageHeader title={t('history.title')} emoji="🧾" subtitle={t('history.subtitle')} />
+      {error && (
+        <Card role="alert">{error}</Card>
+      )}
       {!rows && !error && (
-        <div className="space-y-2" aria-busy="true" aria-label="Loading history">
+        <div className="space-y-2" aria-busy="true" aria-label={t('history.loading')}>
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-16 rounded-2xl" />
           ))}
         </div>
       )}
-      {rows && room && rows.length === 0 && (
-        <EmptyState icon="🕊️" title="Nothing has changed yet">Edits, deletes, disputes and treaties will show up here.</EmptyState>
-      )}
+      {rows && room && rows.length === 0 && <EmptyState icon="🕊️" title={t('history.emptyTitle')}>{t('history.emptyBody')}</EmptyState>}
       {rows && room && (
-        <ol className="space-y-2" aria-label="Change history">
+        <ol className="space-y-2" aria-label={t('history.listAria')}>
           {rows.map((r) => {
             const d = describeAudit(r, room.players, room.categories)
             const who = room.players.find((p) => p.id === r.by_user)
@@ -59,9 +62,7 @@ export function HistoryPage() {
                     </p>
                     <p className="mt-0.5 text-xs text-muted">{relativeTime(r.at)}</p>
                   </div>
-                  <Chip tone={kindTone[d.kind]} className="capitalize">
-                    {d.kind === 'log' ? 'logged' : d.kind}
-                  </Chip>
+                  <Chip tone={kindTone[d.kind]}>{t(auditKindKey(d.kind))}</Chip>
                 </Card>
               </li>
             )

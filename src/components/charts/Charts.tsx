@@ -3,6 +3,7 @@ import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContaine
 import type { Category, Entry, Player } from '../../lib/types'
 import { categoryBreakdown, pointsSeries, type SeriesPoint } from '../../lib/scoring'
 import { signed } from '../../lib/format'
+import { useT } from '../../i18n'
 
 const useColors = () => ({
   grid: 'var(--line)',
@@ -11,10 +12,11 @@ const useColors = () => ({
 
 /** Running totals per player over the selected range. */
 export function PointsChart({ entries, players, from }: { entries: Entry[]; players: Player[]; from: Date }) {
+  const { t } = useT()
   const data = pointsSeries(entries, players.map((p) => p.id), from)
   const c = useColors()
   const gradientId = useId()
-  const label = `Points over time: ${players.map((p) => `${p.display_name} has ${data[data.length - 1]?.[p.id] ?? 0}`).join(', ')}`
+  const label = t('stats.chartAria', { summary: players.map((p) => t('stats.chartSummary', { name: p.display_name, points: data[data.length - 1]?.[p.id] ?? 0 })).join(', ') })
   return (
     <figure className="m-0">
       <div role="img" aria-label={label} className="h-56 w-full">
@@ -67,15 +69,16 @@ function ChartTooltip({ active, payload, players }: { active?: boolean; payload?
 
 /** Screen-reader and keyboard users get the same data as a table. */
 function DataTable({ data, players }: { data: SeriesPoint[]; players: Player[] }) {
+  const { t } = useT()
   const sample = data.length > 14 ? data.filter((_, i) => i % Math.ceil(data.length / 14) === 0 || i === data.length - 1) : data
   return (
     <details className="mt-2 text-sm text-muted">
-      <summary className="cursor-pointer text-xs font-semibold">View as table</summary>
+      <summary className="cursor-pointer text-xs font-semibold">{t('stats.viewTable')}</summary>
       <table className="mt-2 w-full text-xs">
-        <caption className="sr-only">Running points per day</caption>
+        <caption className="sr-only">{t('stats.tableCaption')}</caption>
         <thead>
           <tr>
-            <th scope="col" className="py-1 text-left font-semibold">Day</th>
+            <th scope="col" className="py-1 text-left font-semibold">{t('stats.day')}</th>
             {players.map((p) => (
               <th key={p.id} scope="col" className="py-1 text-right font-semibold">{p.display_name}</th>
             ))}
@@ -129,19 +132,20 @@ export function KindnessDonut({ good, bad, label, center, caption }: { good: num
 /** Points per category as horizontal bars (no library needed, crisp and accessible). */
 export function CategoryBars({ entries, categories, from }: { entries: Entry[]; categories: Category[]; from: Date }) {
   const stats = categoryBreakdown(entries, categories, from)
+  const { t } = useT()
   const [scope, setScope] = useState<'all' | 'good' | 'bad'>('all')
   const visible = stats.filter((s) => scope === 'all' || s.type === scope)
   const max = Math.max(1, ...visible.map((s) => Math.abs(s.points)))
   return (
     <div>
-      <div role="radiogroup" aria-label="Show" className="mb-3 flex gap-1.5 text-xs font-semibold">
+      <div role="radiogroup" aria-label={t('stats.show')} className="mb-3 flex gap-1.5 text-xs font-semibold">
         {(['all', 'good', 'bad'] as const).map((s) => (
-          <button key={s} role="radio" aria-checked={scope === s} onClick={() => setScope(s)} className={`rounded-pill px-3 py-1 capitalize ${scope === s ? 'bg-ink text-bg' : 'bg-line text-muted'}`}>
-            {s === 'all' ? 'All' : s === 'good' ? 'Good' : 'Not so good'}
+          <button key={s} role="radio" aria-checked={scope === s} onClick={() => setScope(s)} className={`rounded-pill px-3 py-1 ${scope === s ? 'bg-ink text-bg' : 'bg-line text-muted'}`}>
+            {s === 'all' ? t('stats.all') : s === 'good' ? t('stats.good') : t('stats.bad')}
           </button>
         ))}
       </div>
-      {visible.length === 0 && <p className="py-6 text-center text-sm text-muted">Nothing in this range yet.</p>}
+      {visible.length === 0 && <p className="py-6 text-center text-sm text-muted">{t('stats.emptyRange')}</p>}
       <ul className="space-y-2.5">
         {visible.map((s) => {
           const pct = (100 * Math.abs(s.points)) / max
@@ -156,7 +160,7 @@ export function CategoryBars({ entries, categories, from }: { entries: Entry[]; 
                 </span>
                 <span className={`tabular shrink-0 font-semibold ${s.points > 0 ? 'text-good-text' : 'text-bad-text'}`}>{signed(s.points)}</span>
               </div>
-              <div role="progressbar" aria-label={`${s.label} ${signed(s.points)} points`} aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} className="h-2.5 overflow-hidden rounded-pill bg-line">
+              <div role="progressbar" aria-label={t('stats.categoryAria', { label: s.label, points: signed(s.points) })} aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} className="h-2.5 overflow-hidden rounded-pill bg-line">
                 <div className={`h-full rounded-pill transition-[width] duration-500 ${s.points > 0 ? 'bg-good' : 'bg-bad'}`} style={{ width: `${pct}%` }} />
               </div>
             </li>

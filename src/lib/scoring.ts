@@ -3,6 +3,7 @@
 // Everything here is a plain function of (entries, players, now) so totals are
 // always derivable — after edits, disputes, forgiveness or deletions alike.
 import type { Category, Entry, Player, Range } from './types'
+import { getLocale, t, tm, type Message } from '../i18n'
 
 /** Daily limit of bad points per person. Mirrors public.daily_neg_cap() in SQL. */
 export const DAILY_NEG_CAP = 15
@@ -62,15 +63,17 @@ export function lead(totals: Record<string, number>): { leaderId: string | null;
   return { leaderId: margin === 0 ? null : totals[a]! > totals[b]! ? a : b, margin }
 }
 
+export type { Message }
+
 /** A playful one-liner: "Alex is winning by 12 💪". */
-export function statusLine(t: Record<string, number>, players: Pick<Player, 'id' | 'display_name'>[]): string {
-  if (players.length < 2) return 'Invite your partner to start the game 💞'
-  const { leaderId, margin } = lead(t)
-  if (!leaderId) return "It's a tie 🤝"
+export function statusLine(totals: Record<string, number>, players: Pick<Player, 'id' | 'display_name'>[]): string {
+  if (players.length < 2) return t('status.waiting')
+  const { leaderId, margin } = lead(totals)
+  if (!leaderId) return t('status.tie')
   const name = players.find((p) => p.id === leaderId)?.display_name ?? 'Someone'
-  if (margin >= 25) return `${name} is running away with it (+${margin}) 🚀`
-  if (margin >= 10) return `${name} is winning by ${margin} 💪`
-  return `${name} is just ahead by ${margin} 🌸`
+  if (margin >= 25) return t('status.running', { name, margin })
+  if (margin >= 10) return t('status.winning', { name, margin })
+  return t('status.ahead', { name, margin })
 }
 
 /** Consecutive days (ending today or yesterday) with at least one good deed. */
@@ -101,11 +104,11 @@ export function kindnessRatio(entries: Entry[], playerId?: string, from?: Date):
 }
 
 export function kindnessLabel(ratio: number | null): string {
-  if (ratio === null) return 'No data yet'
-  if (ratio >= 85) return 'Kindness machine 🌟'
-  if (ratio >= 65) return 'Sweet spot 💗'
-  if (ratio >= 45) return 'Finding balance ⚖️'
-  return 'Room to grow 🌱'
+  if (ratio === null) return t('kindness.none')
+  if (ratio >= 85) return t('kindness.high')
+  if (ratio >= 65) return t('kindness.sweet')
+  if (ratio >= 45) return t('kindness.balance')
+  return t('kindness.grow')
 }
 
 /** Bad points already used today by a player. Mirrors the database cap rule:
@@ -206,7 +209,7 @@ export function categoryBreakdown(entries: Entry[], categories: Category[], from
 }
 
 export function shortDate(d: Date): string {
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  return d.toLocaleDateString(getLocale(), { month: 'short', day: 'numeric' })
 }
 
 // ---------------------------------------------------------------------------
@@ -223,7 +226,8 @@ export interface WeeklyRecap {
   totals: Record<string, number>
   goodCount: number
   badCount: number
-  headline: string
+  /** Message descriptor, so the recap can be memoised across language changes. */
+  headline: Message
 }
 
 /** Auto-summary of the last 7 days: top good deed, most improved, streaks, kindness ratio. */
@@ -254,7 +258,7 @@ export function weeklyRecap(entries: Entry[], players: Player[], now = new Date(
   const goodCount = thisWeek.filter((e) => e.points > 0).length
   const badCount = thisWeek.length - goodCount
 
-  const headline = recapHeadline({ players, topGoodDeed, mostImproved, goodCount, t })
+  const headline = recapHeadline({ players, topGoodDeed, mostImproved, goodCount, totals: t })
   return { weekStart, weekEnd, prevStart, topGoodDeed, mostImproved, streaks, kindness, totals: t, goodCount, badCount, headline }
 }
 
@@ -263,26 +267,31 @@ function recapHeadline(x: {
   topGoodDeed: WeeklyRecap['topGoodDeed']
   mostImproved: WeeklyRecap['mostImproved']
   goodCount: number
-  t: Record<string, number>
-}): string {
-  if (!x.topGoodDeed) return 'A quiet week so far. Log a hug to get things moving 🤗'
+  totals: Record<string, number>
+}): Message {
+  if (!x.topGoodDeed) return { key: 'recap.headline.none' }
   const deed = x.topGoodDeed.entry.category_label ?? 'a kind deed'
-  const base = `${x.topGoodDeed.player.display_name} takes the week with “${deed}” ${signed(x.topGoodDeed.entry.points)}`
-  if (x.mostImproved) return `${base}, and ${x.mostImproved.player.display_name} is most improved 💗`
+  const base = { name: x.topGoodDeed.player.display_name, deed, points: signed(x.topGoodDeed.entry.points) }
+  if (x.mostImproved) return { key: 'recap.headline.improved', params: { ...base, other: x.mostImproved.player.display_name } }
   if (x.players.length === 2 && x.goodCount > 0) {
-    const { leaderId, margin } = lead(x.t)
-    if (!leaderId && margin === 0) return `${base}. Perfectly matched 🤝`
+    const { leaderId, margin } = lead(x.totals)
+    if (!leaderId && margin === 0) return { key: 'recap.headline.matched', params: base }
   }
-  return base
+  return { key: 'recap.headline.top', params: base }
 }
 
-/** Recap as plain text, for sharing. */
+/** Recap as plain text, for sharing (built at share time in the active language). */
 export function recapText(r: WeeklyRecap, players: Player[]): string {
   const names = Object.fromEntries(players.map((p) => [p.id, p.display_name]))
-  const lines = [`💌 LoveScore recap · ${shortDate(r.weekStart)} – ${shortDate(r.weekEnd)}`, r.headline]
-  if (r.topGoodDeed) lines.push(`Top good deed: ${r.topGoodDeed.entry.category_label ?? 'kind deed'} ${signed(r.topGoodDeed.entry.points)} by ${r.topGoodDeed.player.display_name}`)
-  if (r.mostImproved) lines.push(`Most improved: ${r.mostImproved.player.display_name} (+${r.mostImproved.delta} kindness)`)
-  lines.push(...players.map((p) => `🔥 ${names[p.id]}: ${r.streaks[p.id]}-day streak, ${r.totals[p.id] ?? 0} pts this week`))
-  lines.push(r.kindness === null ? 'Kindness ratio: no data yet' : `Kindness ratio: ${r.kindness}%`)
+  const lines = [
+    t('recap.shareHeader', { range: `${shortDate(r.weekStart)} – ${shortDate(r.weekEnd)}` }),
+    tm(r.headline),
+  ]
+  if (r.topGoodDeed) {
+    lines.push(t('recap.shareTop', { deed: r.topGoodDeed.entry.category_label ?? 'kind deed', points: signed(r.topGoodDeed.entry.points), name: r.topGoodDeed.player.display_name }))
+  }
+  if (r.mostImproved) lines.push(t('recap.shareImproved', { name: r.mostImproved.player.display_name, delta: r.mostImproved.delta }))
+  lines.push(...players.map((p) => t('recap.sharePlayer', { name: names[p.id] ?? '', streak: r.streaks[p.id] ?? 0, points: r.totals[p.id] ?? 0 })))
+  lines.push(r.kindness === null ? t('recap.shareKindnessNone') : t('recap.shareKindness', { ratio: r.kindness }))
   return lines.join('\n')
 }

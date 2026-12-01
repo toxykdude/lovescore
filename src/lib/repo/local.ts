@@ -1,8 +1,9 @@
 // Demo-mode backend. Keeps the whole room in localStorage and syncs open tabs
 // through a BroadcastChannel, so two tabs behave like two phones. It enforces
 // the same rules as the SQL triggers so the demo feels like the real thing.
-import { DEFAULT_CATEGORIES, DEFAULT_REWARDS, DEMO_NOTE, buildDemoRoom } from '../demo'
+import { DEMO_IDS, DEMO_NOTE, buildDemoRoom, defaultPresets, defaultRewards } from '../demo'
 import { newId } from '../id'
+import { getLocale } from '../../i18n'
 import { DAILY_NEG_CAP, MAX_NOTE, MAX_POINTS, negativeUsedToday } from '../scoring'
 import { memoryStore, type KeyValueStore } from '../queue'
 import type {
@@ -138,8 +139,8 @@ export class LocalRepository implements Repository {
       version: 1,
       couple,
       players: [me],
-      categories: DEFAULT_CATEGORIES.map((c, i) => ({ ...c, id: newId(), couple_id: cid, sort: i })),
-      rewards: DEFAULT_REWARDS.map((r, i) => ({ ...r, id: newId(), couple_id: cid, claimed_by: null, claimed_at: null, sort: i })),
+      categories: defaultPresets(getLocale()).map((c, i) => ({ ...c, id: newId(), couple_id: cid, sort: i })),
+      rewards: defaultRewards(getLocale()).map((r, i) => ({ ...r, id: newId(), couple_id: cid, claimed_by: null, claimed_at: null, sort: i })),
       entries: [],
       audit: [],
       auditSeq: 0,
@@ -390,12 +391,21 @@ export class LocalRepository implements Repository {
   // ------------------------------------------------------------------ demo
   async loadDemo() {
     this.refresh()
-    const demo = buildDemoRoom()
+    const d = this.data
+    if (d.players.length < 2) return fail('NEEDS_PARTNER: invite your partner first')
+    const demo = buildDemoRoom(new Date(), 20261201, getLocale())
+    // Link demo entries to the room's own players and presets.
+    const [first, second] = d.players as [Player, Player]
+    const mapUser = (id: string) => (id === DEMO_IDS.alex ? first.id : second.id)
     const suffix = newId().slice(0, 4)
-    const entries = demo.entries.map((e) => ({ ...e, id: `${e.id}-${suffix}` }))
-    this.mutate((d) => {
-      d.entries.push(...entries)
-      this.audit(d, 'entries', null, 'insert', null, { demo: entries.length })
+    const entries = demo.entries.map((e) => {
+      const seed = demo.categories.find((c) => c.id === e.category_id) ?? null
+      const cat = (seed && d.categories.find((c) => c.name === seed.name)) ?? (seed ? d.categories.find((c) => c.type === seed.type) ?? null : null)
+      return { ...e, id: `${e.id}-${suffix}`, couple_id: d.couple.id, actor_id: mapUser(e.actor_id), target_id: mapUser(e.target_id), logged_by: mapUser(e.logged_by), category_id: cat?.id ?? null, category_label: cat ? `${cat.emoji} ${cat.name}` : e.category_label }
+    })
+    this.mutate((x) => {
+      x.entries.push(...entries)
+      this.audit(x, 'entries', null, 'insert', null, { demo: entries.length })
     })
     return ok(undefined)
   }
@@ -499,4 +509,4 @@ function inviteCode(): string {
 
 const byNewest = (a: Entry, b: Entry) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
 
-export { DEFAULT_CATEGORIES, DEFAULT_REWARDS }
+export { defaultPresets, defaultRewards }
