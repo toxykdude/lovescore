@@ -28,7 +28,7 @@ function PlayerScore({ player, points, entries, leading }: { player: Player; poi
       <div className="mt-3 flex flex-wrap justify-center gap-1.5 text-xs font-semibold">
         <span className="rounded-pill bg-line px-2.5 py-1">
           <span aria-hidden>{t('score.streakShort', { n: dayStreak })}</span>
-          <span className="sr-only">{tc('score.streakAria', dayStreak)}</span>
+          <span className="sr-only">{tc('score.streakAria', dayStreak, { n: dayStreak })}</span>
         </span>
         <span className={`rounded-pill px-2.5 py-1 ${ratio === null ? 'bg-line text-muted' : 'bg-good-soft text-good-text'}`}>{t('score.kindShort', { n: ratio ?? '–' })}</span>
       </div>

@@ -63,7 +63,7 @@ function ScrollToTop() {
 
 /** Sends people to the right door: sign in → pair up → room. */
 function RequireRoom() {
-  const { status, error, reload } = useRoom()
+  const { status, error, reload, mode } = useRoom()
   const { t } = useT()
   if (status === 'loading') {
     return (
@@ -72,7 +72,8 @@ function RequireRoom() {
       </div>
     )
   }
-  if (status === 'anon') return <Navigate to="/auth" replace />
+  // Only Supabase has accounts; the self-hosted server pairs by invite code directly.
+  if (status === 'anon') return <Navigate to={mode === 'supabase' ? '/auth' : '/pair'} replace />
   if (status === 'unpaired') return <Navigate to="/pair" replace />
   if (status === 'error') {
     return (

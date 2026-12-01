@@ -22,7 +22,7 @@ import type {
 import { errorCode, friendlyMessage } from './errors'
 import { fail, ok, type Repository, type Result } from './types'
 import { newId } from '../id'
-import { getLocale } from '../../i18n'
+import { getLocale } from '../../i18n/core'
 
 const QUEUE_KEY = 'lovescore.queue.v1'
 const BUCKET = 'photos'
@@ -92,10 +92,6 @@ export class SupabaseRepository implements Repository {
   }
 
   // ------------------------------------------------------------------ pairing
-  inviteUrl(code: string) {
-    const base = typeof location !== 'undefined' ? location.origin + location.pathname : ''
-    return `${base}#/join?code=${encodeURIComponent(code)}`
-  }
   private async uid(): Promise<string | null> {
     const { data } = await this.client.auth.getUser()
     return data.user?.id ?? null

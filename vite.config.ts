@@ -51,6 +51,14 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? '1.0.0'),
   },
+  // `npm run dev:all` runs the self-hosted server on :3000; the app then
+  // auto-detects it on the same origin and uses it instead of demo mode.
+  server: {
+    proxy: {
+      '/api': 'http://localhost:3000',
+      '/ws': { target: 'ws://localhost:3000', ws: true },
+    },
+  },
   build: {
     target: 'es2022',
     sourcemap: false,

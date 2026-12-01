@@ -1,19 +1,18 @@
 import { useEffect, useState } from 'react'
 import { Check, Copy, QrCode, Share2 } from 'lucide-react'
 import QRCode from 'qrcode'
-import { useRoom } from '../../state/RoomProvider'
 import { shareText } from '../../lib/share'
+import { inviteUrl } from '../../lib/repo'
 import { useT } from '../../i18n'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 
 /** Shown while waiting for the partner: code, link, QR, share. */
 export function InviteCard({ code }: { code: string }) {
-  const { repo } = useRoom()
   const { t } = useT()
   const [qr, setQr] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
-  const url = repo.inviteUrl(code)
+  const url = inviteUrl(code)
 
   useEffect(() => {
     let alive = true

@@ -17,7 +17,7 @@ import { useToast } from '../state/ToastProvider'
 import { exportJson, toCsv, download, stamp } from '../lib/export'
 import { DAILY_NEG_CAP, MAX_POINTS } from '../lib/scoring'
 import { applyTheme, getTheme, watchSystemTheme, type Theme } from '../lib/theme'
-import { supabaseConfigured } from '../lib/repo'
+import { serverUrl, supabaseConfigured } from '../lib/repo'
 import { DEMO_NOTE } from '../lib/demo'
 import type { Category, CategoryInput, Player, ProfilePatch } from '../lib/types'
 import { mergePending } from './HomePage'
@@ -129,7 +129,7 @@ export function SettingsPage() {
           <dl className="mt-2 space-y-1.5 text-sm">
             <div className="flex justify-between gap-2">
               <dt className="text-muted">{t('settings.mode')}</dt>
-              <dd className="font-semibold">{mode === 'local' ? t('settings.modeLocal') : t('settings.modeSupabase')}</dd>
+              <dd className="font-semibold">{mode === 'local' ? t('settings.modeLocal') : mode === 'http' ? t('settings.modeHttp') : t('settings.modeSupabase')}</dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-muted">{t('settings.roomCode')}</dt>
@@ -140,7 +140,23 @@ export function SettingsPage() {
               <dd className="font-semibold">{room.players.length > 1 ? room.players.map((p) => p.display_name).join(' & ') : t('settings.justYou')}</dd>
             </div>
           </dl>
+          {mode === 'http' && <p className="mt-3 text-xs text-muted">{t('settings.httpNote')}</p>}
           <div className="mt-3 space-y-2">
+            {mode === 'http' && (
+              <Button full variant="ghost" onClick={() => void run(() => actions.signOut())} loading={busy}>
+                <LogOut className="size-4" aria-hidden /> {t('settings.forgetDevice')}
+              </Button>
+            )}
+            {mode === 'http' && (
+              <Button full variant="ghost" onClick={() => actions.setMode('local')}>
+                {t('settings.tryDemo')}
+              </Button>
+            )}
+            {mode === 'local' && serverUrl() && (
+              <Button full variant="ghost" onClick={() => actions.setMode('http')}>
+                {t('settings.useServer')}
+              </Button>
+            )}
             {mode === 'local' && (
               <Button full variant="secondary" onClick={() => other && void actions.switchDemoUser(other.id)} disabled={!other}>
                 <Users className="size-4" aria-hidden /> {other ? t('settings.viewAs', { name: other.display_name }) : t('nav.feed')}

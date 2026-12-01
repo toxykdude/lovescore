@@ -5,19 +5,24 @@
   "description": "A private, playful scoreboard for two people who love each other.",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13.0"
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && tsc -p server/tsconfig.json",
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:ui": "vitest run --project unit",
     "test:sql": "vitest run --project sql",
-    "test:e2e": "playwright test",
-    "icons": "node scripts/generate-icons.mjs"
+    "test:e2e": "npm run build && playwright test",
+    "icons": "node scripts/generate-icons.mjs",
+    "build:server": "tsc -p server/tsconfig.json",
+    "start": "node --disable-warning=ExperimentalWarning dist-server/server/index.js",
+    "dev:server": "node --disable-warning=ExperimentalWarning --watch dist-server/server/index.js",
+    "dev:all": "node scripts/dev-all.mjs",
+    "test:server": "vitest run --project server"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
@@ -28,7 +33,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
-    "recharts": "^3.11.3"
+    "recharts": "^3.11.3",
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
@@ -41,6 +47,7 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.3.0",
     "fake-indexeddb": "^6.2.8",
     "jsdom": "^31.0.1",

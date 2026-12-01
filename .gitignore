@@ -3,6 +3,7 @@ node_modules
 
 # build output
 dist
+dist-server
 dev-dist
 
 # environment & secrets
@@ -23,3 +24,6 @@ coverage
 .idea
 .vscode/*
 !.vscode/extensions.json
+data-dev/
+.e2e-server-data/
+data/

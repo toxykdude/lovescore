@@ -41,7 +41,7 @@ export function usePhotoUrl(path: string | null): string | null {
       setUrl(null)
       return
     }
-    void repo.photoUrl(path).then((u) => alive && setUrl(u))
+    void repo?.photoUrl(path).then((u) => alive && setUrl(u))
     return () => {
       alive = false
     }

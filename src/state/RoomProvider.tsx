@@ -1,9 +1,11 @@
 // RoomProvider owns session + room state for the whole app. Components read
 // from here and call actions; every action goes through the repository, which
-// is either Supabase or the local demo backend.
+// is the self-hosted server, Supabase, or the local demo backend.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createRepository, setMode as persistMode, type Mode } from '../lib/repo'
+import { friendlyMessage } from '../lib/repo/errors'
 import type { Repository, Result } from '../lib/repo/types'
+import { useT } from '../i18n'
 import type { AuditRow, AuthSession, CategoryInput, Couple, Entry, EntryPatch, NewEntryInput, Player, ProfilePatch, RewardInput, Room, Status } from '../lib/types'
 import { isNetworkError } from '../lib/queue'
 import { useToast } from './ToastProvider'
@@ -36,7 +38,8 @@ export interface RoomActions {
   uploadPhoto: (entryId: string, blob: Blob) => Promise<string | null>
   signOut: () => Promise<void>
   switchDemoUser: (userId: string) => Promise<void>
-  setMode: (mode: Mode) => void
+  /** Switch backend ('local' forces demo, 'auto' clears the override) and reload. */
+  setMode: (mode: Mode | 'auto') => void
 }
 
 interface RoomContextValue {
@@ -51,8 +54,9 @@ interface RoomContextValue {
   online: boolean
   /** True while showing a cached snapshot before the fresh one arrives. */
   stale: boolean
-  mode: Mode
-  repo: Repository
+  mode: Mode | null
+  /** Null until the backend has been detected (async). */
+  repo: Repository | null
   reload: () => Promise<void>
   actions: RoomActions
 }
@@ -77,9 +81,23 @@ const writeSnapshot = (uid: string, room: Room | null) => {
   }
 }
 
+/** Placeholder until the backend has been detected; nothing in the UI is clickable before that. */
+const NOT_READY = { ok: false, error: 'NOT_READY: still loading' } as const
+const LOADING_ACTIONS: RoomActions = new Proxy({} as RoomActions, {
+  get: (_target, prop) =>
+    prop === 'cancelQueued' || prop === 'setMode' || prop === 'switchDemoUser'
+      ? () => {}
+      : prop === 'loadAudit'
+        ? async () => []
+        : async () => NOT_READY,
+})
+
+const byNewest = (a: Entry, b: Entry) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+
 export function RoomProvider({ children }: { children: ReactNode }) {
-  const repo = useMemo(() => createRepository(), [])
+  const { t } = useT()
   const toast = useToast()
+  const [repo, setRepo] = useState<Repository | null>(null)
   const [status, setStatus] = useState<AppStatus>('loading')
   const [error, setError] = useState<string | null>(null)
   const [session, setSession] = useState<AuthSession | null>(null)
@@ -91,6 +109,15 @@ export function RoomProvider({ children }: { children: ReactNode }) {
   const roomRef = useRef<Room | null>(null)
   const reloadTimer = useRef<number | null>(null)
 
+  // Backend detection is async (a same-origin server is probed).
+  useEffect(() => {
+    let alive = true
+    void createRepository().then((r) => alive && setRepo(r))
+    return () => {
+      alive = false
+    }
+  }, [])
+
   const applyRoom = useCallback((next: Room | null) => {
     roomRef.current = next
     setRoom(next)
@@ -100,6 +127,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const reload = useCallback(async () => {
+    if (!repo) return
     try {
       const next = await repo.loadRoom()
       if (next) setPending(repo.queuedEntries())
@@ -111,12 +139,13 @@ export function RoomProvider({ children }: { children: ReactNode }) {
         setStale(true)
         return
       }
-      setError(e instanceof Error ? e.message : 'Could not load your room.')
+      setError(friendlyMessage(e))
       setStatus((s) => (s === 'ready' ? s : 'error'))
     }
   }, [repo, applyRoom])
 
   const boot = useCallback(async () => {
+    if (!repo) return
     setStatus('loading')
     const s = await repo.getSession()
     setSession(s)
@@ -136,6 +165,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
   }, [repo, reload])
 
   useEffect(() => {
+    if (!repo) return
     void boot()
     const offAuth = repo.onAuthStateChange((s) => {
       if (!s) {
@@ -152,7 +182,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
 
   // Realtime + lifecycle refreshes.
   useEffect(() => {
-    if (status !== 'ready' && status !== 'unpaired') return
+    if (!repo || (status !== 'ready' && status !== 'unpaired')) return
     const schedule = () => {
       if (reloadTimer.current) window.clearTimeout(reloadTimer.current)
       reloadTimer.current = window.setTimeout(() => void reload(), 180)
@@ -162,7 +192,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     const onOnline = () => {
       setOnline(true)
       void repo.retryQueue().then((refused) => {
-        refused.forEach((r) => toast.show(r.error, 'bad'))
+        refused.forEach((r) => toast.show(friendlyMessage(r.error), 'bad'))
         void reload()
       })
     }
@@ -183,113 +213,114 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     }
   }, [status, repo, reload, toast])
 
+  useEffect(() => void (roomRef.current = room), [room])
+
   const mergeEntry = useCallback((entry: Entry) => {
     setRoom((r) => (r ? { ...r, entries: [entry, ...r.entries.filter((e) => e.id !== entry.id)].sort(byNewest) } : r))
   }, [])
 
+  const failWith = useCallback((error: string) => toast.show(friendlyMessage(error), 'bad'), [toast])
+
   const run = useCallback(
-    async (p: Promise<{ ok: true; value?: unknown } | { ok: false; error: string }>, okMessage?: string): Promise<boolean> => {
+    async (p: Promise<Result<unknown>>, okMessage?: string): Promise<boolean> => {
       const r = await p
       if (r.ok) {
         if (okMessage) toast.show(okMessage, 'good')
         return true
       }
-      toast.show(r.error, 'bad')
+      failWith(r.error)
       return false
     },
-    [toast],
+    [failWith],
   )
 
   const actions = useMemo<RoomActions>(
-    () => ({
-      signIn: async (email, password) => {
-        const r = await repo.signIn(email, password)
+    () => (repo ? ({
+      async signIn(email, password) {
+        const r = await repo!.signIn(email, password)
         if (r.ok) await reload()
         return r
       },
-      signUp: (email, password) => repo.signUp(email, password),
-      sendMagicLink: (email) => repo.sendMagicLink(email),
+      signUp: (email, password) => repo!.signUp(email, password),
+      sendMagicLink: (email) => repo!.sendMagicLink(email),
       async createRoom(displayName) {
-        const r = await repo.createRoom(displayName)
+        const r = await repo!.createRoom(displayName)
         if (r.ok) await reload()
         return r
       },
       async joinRoom(code, displayName) {
-        const r = await repo.joinRoom(code.trim().toUpperCase(), displayName)
+        const r = await repo!.joinRoom(code.trim().toUpperCase(), displayName)
         if (r.ok) await reload()
         return r
       },
       async addEntry(input) {
-        const r = await repo.addEntry(input)
+        const r = await repo!.addEntry(input)
         if (!r.ok) {
-          toast.show(r.error, 'bad')
+          failWith(r.error)
           return null
         }
         mergeEntry(r.value)
         return r.value
       },
       async updateEntry(id, patch) {
-        const r = await repo.updateEntry(id, patch)
+        const r = await repo!.updateEntry(id, patch)
         if (r.ok) mergeEntry(r.value)
         return run(Promise.resolve(r))
       },
       async setEntryStatus(id, status, comment) {
-        const r = await repo.setEntryStatus(id, status, comment)
+        const r = await repo!.setEntryStatus(id, status, comment)
         if (r.ok) mergeEntry(r.value)
         return run(Promise.resolve(r))
       },
-      deleteEntry: (id) => run(repo.deleteEntry(id)),
-      cancelQueued: (id) => repo.cancelQueued(id),
-      saveCategory: (input) => run(repo.saveCategory(input)),
-      deleteCategory: (id) => run(repo.deleteCategory(id)),
-      saveReward: (input) => run(repo.saveReward(input)),
-      deleteReward: (id) => run(repo.deleteReward(id)),
-      claimReward: (id) => run(repo.claimReward(id), 'Claimed! Enjoy 🎉'),
-      unclaimReward: (id) => run(repo.unclaimReward(id)),
-      setFrozen: (frozen) => run(repo.setFrozen(frozen), frozen ? '🕊️ Peace treaty. Scoring is paused.' : 'Scoring resumed 💞'),
-      resetSeason: () => run(repo.resetSeason(), 'New season started. Fresh page ✨'),
-      updateProfile: (patch) => run(repo.updateProfile(patch), 'Saved'),
-      loadDemo: () => run(repo.loadDemo(), 'Demo data added 🌱'),
+      deleteEntry: (id) => run(repo!.deleteEntry(id)),
+      cancelQueued: (id) => repo!.cancelQueued(id),
+      saveCategory: (input) => run(repo!.saveCategory(input)),
+      deleteCategory: (id) => run(repo!.deleteCategory(id)),
+      saveReward: (input) => run(repo!.saveReward(input)),
+      deleteReward: (id) => run(repo!.deleteReward(id)),
+      claimReward: (id) => run(repo!.claimReward(id), t('rewards.claimedToast')),
+      unclaimReward: (id) => run(repo!.unclaimReward(id)),
+      setFrozen: (frozen) => run(repo!.setFrozen(frozen), frozen ? t('settings.peaceOnToast') : t('settings.peaceOffToast')),
+      resetSeason: () => run(repo!.resetSeason(), t('settings.newSeasonToast')),
+      updateProfile: (patch) => run(repo!.updateProfile(patch), t('settings.savedToast')),
+      loadDemo: () => run(repo!.loadDemo(), t('settings.demoAddedToast')),
       async removeDemo() {
-        const r = await repo.removeDemo()
-        return r.ok ? r.value : (toast.show(r.error, 'bad'), null)
+        const r = await repo!.removeDemo()
+        return r.ok ? r.value : (failWith(r.error), null)
       },
-      loadAudit: () => repo.loadAudit(),
+      loadAudit: () => repo!.loadAudit(),
       async uploadPhoto(entryId, blob) {
-        const r = await repo.uploadPhoto(entryId, blob)
+        const r = await repo!.uploadPhoto(entryId, blob)
         if (!r.ok) {
-          toast.show(r.error, 'bad')
+          failWith(r.error)
           return null
         }
         return r.value
       },
       async signOut() {
         if (uidRef.current) writeSnapshot(uidRef.current, null)
-        await repo.signOut()
+        await repo!.signOut()
       },
       async switchDemoUser(userId) {
-        await repo.switchUser?.(userId)
+        await repo!.switchUser?.(userId)
       },
       setMode(mode) {
         persistMode(mode)
         window.location.reload()
       },
-    }),
-    [repo, toast, run, mergeEntry, reload],
+    }) : LOADING_ACTIONS),
+    [repo, reload, mergeEntry, failWith, run, t],
   )
 
   const me = useMemo(() => room?.players.find((p) => p.id === session?.user.id) ?? null, [room, session])
   const partner = useMemo(() => room?.players.find((p) => p.id !== session?.user.id) ?? null, [room, session])
-  useEffect(() => void (roomRef.current = room), [room])
 
   const value = useMemo<RoomContextValue>(
-    () => ({ status, error, session, me, partner, room, pending, online, stale, mode: repo.mode, repo, reload, actions }),
+    () => ({ status, error, session, me, partner, room, pending, online, stale, mode: repo?.mode ?? null, repo, reload, actions }),
     [status, error, session, me, partner, room, pending, online, stale, repo, reload, actions],
   )
   return <RoomContext.Provider value={value}>{children}</RoomContext.Provider>
 }
-
-const byNewest = (a: Entry, b: Entry) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
 
 export function useRoom(): RoomContextValue {
   const ctx = useContext(RoomContext)

@@ -1,0 +1,17 @@
+# Self-hosted LoveScore: web app + API + realtime sync on http://localhost:3000.
+# All data (SQLite + photos) lives in the `lovescore-data` volume.
+services:
+  lovescore:
+    build: .
+    image: lovescore:local
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      DATA_DIR: /data
+    volumes:
+      - lovescore-data:/data
+    restart: unless-stopped
+
+volumes:
+  lovescore-data:
