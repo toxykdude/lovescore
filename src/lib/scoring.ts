@@ -2,8 +2,8 @@
 // Only 'active' entries count: disputed entries pause, forgiven entries void.
 // Everything here is a plain function of (entries, players, now) so totals are
 // always derivable — after edits, disputes, forgiveness or deletions alike.
-import type { Category, Entry, Player, Range } from './types'
-import { getLocale, t, tm, type Message } from '../i18n'
+import type { Category, Entry, Player, Range } from './types.ts'
+import { getLocale, t, tm, type Message } from '../i18n/core.ts'
 
 /** Daily limit of bad points per person. Mirrors public.daily_neg_cap() in SQL. */
 export const DAILY_NEG_CAP = 15
@@ -113,7 +113,7 @@ export function kindnessLabel(ratio: number | null): string {
 
 /** Bad points already used today by a player. Mirrors the database cap rule:
  *  active and disputed negatives count, forgiven ones do not. */
-export function negativeUsedToday(entries: Entry[], playerId: string, now = new Date()): number {
+export function negativeUsedToday(entries: Pick<Entry, 'actor_id' | 'points' | 'status' | 'created_at'>[], playerId: string, now = new Date()): number {
   let used = 0
   for (const e of entries) {
     if (e.actor_id === playerId && e.points < 0 && e.status !== 'forgiven' && sameDay(new Date(e.created_at), now)) used -= e.points

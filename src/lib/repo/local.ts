@@ -1,10 +1,10 @@
 // Demo-mode backend. Keeps the whole room in localStorage and syncs open tabs
 // through a BroadcastChannel, so two tabs behave like two phones. It enforces
 // the same rules as the SQL triggers so the demo feels like the real thing.
-import { DEMO_IDS, DEMO_NOTE, buildDemoRoom, defaultPresets, defaultRewards } from '../demo'
+import { DEMO_NOTE, buildDemoRoom, defaultPresets, defaultRewards, demoEntriesFor } from '../demo'
 import { newId } from '../id'
-import { getLocale } from '../../i18n'
-import { DAILY_NEG_CAP, MAX_NOTE, MAX_POINTS, negativeUsedToday } from '../scoring'
+import { getLocale } from '../../i18n/core'
+import { applyContentEdit, applyStatus, checkCategory, checkContentEdit, checkDelete, checkName, checkNewEntry, checkReward, checkStatusChange } from '../rules'
 import { memoryStore, type KeyValueStore } from '../queue'
 import type {
   AuditAction,
@@ -49,8 +49,6 @@ export interface LocalOptions {
   /** Start with a lively demo room (default true). */
   seedDemo?: boolean
 }
-
-const guardError = (code: string, detail: string) => `${code}: ${detail}`
 
 export class LocalRepository implements Repository {
   readonly mode = 'local' as const
@@ -113,9 +111,6 @@ export class LocalRepository implements Repository {
   }
 
   // ------------------------------------------------------------------ pairing
-  inviteUrl(code: string) {
-    return `${typeof location !== 'undefined' ? location.origin + location.pathname : ''}#/join?code=${code}`
-  }
   async loadRoom(): Promise<Room | null> {
     this.refresh()
     const { couple, players, categories, entries, rewards } = this.data
@@ -129,7 +124,7 @@ export class LocalRepository implements Repository {
   }
   async createRoom(displayName: string) {
     this.refresh()
-    if (!displayName.trim()) return fail('INVALID_NAME: name cannot be empty')
+    if (checkName(displayName)) return fail('INVALID_NAME: name cannot be empty')
     if (this.data.players.some((p) => p.id === this.me)) return fail('ALREADY_PAIRED: you already share a room')
     const now = new Date().toISOString()
     const couple: Couple = { id: newId(), created_at: now, season_start: now, invite_code: inviteCode(), frozen: false, frozen_by: null }
@@ -185,12 +180,8 @@ export class LocalRepository implements Repository {
   async addEntry(input: NewEntryInput): Promise<Result<Entry>> {
     this.refresh()
     const d = this.data
-    if (input.points === 0 || Math.abs(input.points) > MAX_POINTS) return fail('INVALID_POINTS: points must be between 1 and 50')
-    if (d.couple.frozen) return fail(guardError('PEACE_TREATY', 'scoring is paused'))
-    if (input.points < 0 && negativeUsedToday(d.entries, input.actor_id) - input.points > DAILY_NEG_CAP) {
-      return fail(guardError('DAILY_CAP', 'too many bad points today'))
-    }
-    if (input.note && input.note.length > MAX_NOTE) return fail('INVALID_NOTE: note too long')
+    const denied = checkNewEntry(d.couple, d.entries, input.actor_id, input.points, input.note)
+    if (denied) return fail(denied)
     const cat = d.categories.find((c) => c.id === input.category_id)
     const now = new Date().toISOString()
     const entry: Entry = {
@@ -233,10 +224,9 @@ export class LocalRepository implements Repository {
     const idx = this.data.entries.findIndex((e) => e.id === id)
     if (idx < 0) return fail('NOT_FOUND: entry not found')
     const old = this.data.entries[idx]!
-    if (old.logged_by !== this.me) return fail(guardError('ONLY_LOGGER', 'only the person who logged this can edit it'))
-    const points = patch.points ?? old.points
-    if (Math.sign(points) !== Math.sign(old.points)) return fail(guardError('SIGN_LOCKED', 'sign of points is fixed'))
-    const next: Entry = { ...old, ...patch, points, updated_at: new Date().toISOString() }
+    const denied = checkContentEdit(old, this.me, patch)
+    if (denied) return fail(denied)
+    const next = applyContentEdit(old, patch)
     this.mutate((d) => {
       d.entries[idx] = next
       this.audit(d, 'entries', old.id, 'update', old, next)
@@ -249,10 +239,9 @@ export class LocalRepository implements Repository {
     const idx = this.data.entries.findIndex((e) => e.id === id)
     if (idx < 0) return fail('NOT_FOUND: entry not found')
     const old = this.data.entries[idx]!
-    if (old.target_id !== this.me) return fail(guardError('ONLY_TARGET', 'only the affected partner can change the status'))
-    if (status === 'forgiven' && old.points >= 0) return fail(guardError('FORGIVE_NEGATIVE_ONLY', 'only bad deeds can be forgiven'))
-    if (status === 'disputed' && !(comment ?? '').trim()) return fail(guardError('DISPUTE_NEEDS_NOTE', 'say why'))
-    const next: Entry = { ...old, status, dispute_note: status === 'disputed' ? comment!.trim().slice(0, MAX_NOTE) : null, updated_at: new Date().toISOString() }
+    const denied = checkStatusChange(old, this.me, status, comment)
+    if (denied) return fail(denied)
+    const next = applyStatus(old, status, comment)
     this.mutate((d) => {
       d.entries[idx] = next
       this.audit(d, 'entries', old.id, 'update', old, next)
@@ -265,7 +254,8 @@ export class LocalRepository implements Repository {
     const idx = this.data.entries.findIndex((e) => e.id === id)
     if (idx < 0) return fail('NOT_FOUND: entry not found')
     const old = this.data.entries[idx]!
-    if (old.logged_by !== this.me) return fail(guardError('ONLY_LOGGER', 'only the person who logged this can delete it'))
+    const denied = checkDelete(old, this.me)
+    if (denied) return fail(denied)
     this.mutate((d) => {
       d.entries.splice(idx, 1)
       this.audit(d, 'entries', old.id, 'delete', old, null)
@@ -277,7 +267,8 @@ export class LocalRepository implements Repository {
   async saveCategory(input: CategoryInput) {
     this.refresh()
     const d = this.data
-    if (input.default_points === 0 || Math.abs(input.default_points) > MAX_POINTS) return fail('INVALID_POINTS: points must be between 1 and 50')
+    const denied = checkCategory(input)
+    if (denied) return fail(denied)
     const old = input.id ? d.categories.find((c) => c.id === input.id) : undefined
     const next: Category = {
       id: old?.id ?? newId(),
@@ -310,7 +301,8 @@ export class LocalRepository implements Repository {
   async saveReward(input: RewardInput) {
     this.refresh()
     const d = this.data
-    if (input.threshold <= 0 || !input.title.trim()) return fail('INVALID_REWARD: threshold and title required')
+    const denied = checkReward(input)
+    if (denied) return fail(denied)
     const old = input.id ? d.rewards.find((r) => r.id === input.id) : undefined
     const next: Reward = {
       id: old?.id ?? newId(),
@@ -393,16 +385,8 @@ export class LocalRepository implements Repository {
     this.refresh()
     const d = this.data
     if (d.players.length < 2) return fail('NEEDS_PARTNER: invite your partner first')
-    const demo = buildDemoRoom(new Date(), 20261201, getLocale())
-    // Link demo entries to the room's own players and presets.
-    const [first, second] = d.players as [Player, Player]
-    const mapUser = (id: string) => (id === DEMO_IDS.alex ? first.id : second.id)
     const suffix = newId().slice(0, 4)
-    const entries = demo.entries.map((e) => {
-      const seed = demo.categories.find((c) => c.id === e.category_id) ?? null
-      const cat = (seed && d.categories.find((c) => c.name === seed.name)) ?? (seed ? d.categories.find((c) => c.type === seed.type) ?? null : null)
-      return { ...e, id: `${e.id}-${suffix}`, couple_id: d.couple.id, actor_id: mapUser(e.actor_id), target_id: mapUser(e.target_id), logged_by: mapUser(e.logged_by), category_id: cat?.id ?? null, category_label: cat ? `${cat.emoji} ${cat.name}` : e.category_label }
-    })
+    const entries = demoEntriesFor({ couple: d.couple, players: d.players, categories: d.categories }, new Date(), getLocale()).map((e) => ({ ...e, id: `${e.id}-${suffix}` }))
     this.mutate((x) => {
       x.entries.push(...entries)
       this.audit(x, 'entries', null, 'insert', null, { demo: entries.length })

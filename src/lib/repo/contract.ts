@@ -7,7 +7,7 @@ import type { Entry, Status } from '../types'
 import type { Repository } from './types'
 
 export interface ContractFixture {
-  mode: 'supabase' | 'local'
+  mode: 'supabase' | 'http' | 'local'
   /** Three separate sessions: a couple (a, b) and an outsider (c). */
   a: Repository
   b: Repository

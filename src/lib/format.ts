@@ -1,6 +1,6 @@
 // Small formatting helpers shared by every screen. Dates and phrases follow
 // the active app language (not the browser's).
-import { getLocale, t } from '../i18n'
+import { getLocale, t } from '../i18n/core'
 
 export const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`)
 

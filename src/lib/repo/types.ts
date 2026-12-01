@@ -18,8 +18,10 @@ import type {
   Status,
 } from '../types'
 
+export type Mode = 'supabase' | 'http' | 'local'
+
 export interface Repository {
-  readonly mode: 'supabase' | 'local'
+  readonly mode: Mode
 
   // Session
   getSession(): Promise<AuthSession | null>
@@ -33,7 +35,6 @@ export interface Repository {
   loadRoom(): Promise<Room | null>
   createRoom(displayName: string): Promise<Result<Couple>>
   joinRoom(code: string, displayName: string): Promise<Result<Couple>>
-  inviteUrl(code: string): string
 
   // Realtime: call back whenever anything in the room may have changed.
   subscribe(onChange: () => void): () => void

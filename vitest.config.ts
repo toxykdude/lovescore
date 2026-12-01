@@ -8,6 +8,7 @@ export default defineConfig({
     projects: [
       { test: { name: 'unit', environment: 'jsdom', include: ['src/**/*.test.ts', 'src/**/*.test.tsx'] } },
       { test: { name: 'sql', environment: 'node', include: ['supabase/**/*.test.ts'] } },
+      { test: { name: 'server', environment: 'node', include: ['server/**/*.test.ts'] } },
     ],
   },
 })

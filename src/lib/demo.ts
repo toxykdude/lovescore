@@ -1,8 +1,8 @@
 // Deterministic demo data so the scoreboard looks alive on first load in demo
 // mode. Same presets and rewards as seed_defaults() in the SQL migration.
-import { DAILY_NEG_CAP, addDays, dayKey, negativeUsedToday, startOfDay } from './scoring'
-import { getLocale, type Locale } from '../i18n'
-import type { Category, Couple, Entry, Player, Reward } from './types'
+import { DAILY_NEG_CAP, addDays, dayKey, negativeUsedToday, startOfDay } from './scoring.ts'
+import { getLocale, type Locale } from '../i18n/core.ts'
+import type { Category, Couple, Entry, Player, Reward } from './types.ts'
 
 export type PresetSeed = Pick<Category, 'name' | 'emoji' | 'default_points' | 'type' | 'sort'>
 export type RewardSeed = Pick<Reward, 'threshold' | 'title' | 'emoji' | 'sort'>
@@ -60,6 +60,34 @@ export const DEMO_IDS = {
   couple: '00000000-demo-0000-0000-00000000c0',
   alex: '00000000-demo-0000-0000-0000000000a1',
   sam: '00000000-demo-0000-0000-0000000000b2',
+}
+
+export interface DemoTarget {
+  couple: Pick<Couple, 'id'>
+  players: Pick<Player, 'id'>[]
+  categories: Pick<Category, 'id' | 'name' | 'type' | 'emoji'>[]
+}
+
+/** Demo entries linked to a real room's players and presets (used by the local backend and the server). */
+export function demoEntriesFor(room: DemoTarget, now = new Date(), locale: Locale = getLocale()): Entry[] {
+  const demo = buildDemoRoom(now, 20261201, locale)
+  const [first, second] = room.players as [Pick<Player, 'id'>, Pick<Player, 'id'>]
+  const mapUser = (id: string) => (id === DEMO_IDS.alex ? first.id : second.id)
+  return demo.entries.map((e) => {
+    const seed = demo.categories.find((c) => c.id === e.category_id) ?? null
+    const byName = seed ? room.categories.find((c) => c.name === seed.name) : undefined
+    const byType = seed ? room.categories.find((c) => c.type === seed.type) : undefined
+    const cat = byName ?? byType ?? null
+    return {
+      ...e,
+      couple_id: room.couple.id,
+      actor_id: mapUser(e.actor_id),
+      target_id: mapUser(e.target_id),
+      logged_by: mapUser(e.logged_by),
+      category_id: cat?.id ?? null,
+      category_label: cat ? `${cat.emoji} ${cat.name}` : e.category_label,
+    }
+  })
 }
 
 /** Small seeded PRNG (mulberry32) so the demo is lively but reproducible. */

@@ -1,7 +1,7 @@
 // Turns audit rows into human sentences for the History screen. Called during
 // render, so it always speaks the active language.
 import type { AuditRow, Category, Player } from './types'
-import { t, type MessageKey } from '../i18n'
+import { t, type MessageKey } from '../i18n/core'
 import { signed } from './format'
 
 type Row = Record<string, unknown>

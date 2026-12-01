@@ -2,7 +2,7 @@
 // RPCs in the SQL migrations, and by the local backend) to warm, human messages
 // in the active language.
 import { isNetworkError } from '../queue'
-import { t, type MessageKey } from '../../i18n'
+import { t, type MessageKey } from '../../i18n/core'
 
 const CODES = [
   'PEACE_TREATY',

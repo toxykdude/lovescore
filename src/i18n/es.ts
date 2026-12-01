@@ -1,6 +1,6 @@
 // Spanish copy (neutral Spanish, informal "tú"). Typed against `en`: every key
 // must exist here or the build fails.
-import type { en } from './en'
+import type { en } from './en.ts'
 
 export const es: Record<keyof typeof en, string> = {
   // ── common ───────────────────────────────────────────────────────────────
@@ -311,6 +311,10 @@ export const es: Record<keyof typeof en, string> = {
   'settings.mode': 'Modo',
   'settings.modeLocal': 'Demostración (este dispositivo)',
   'settings.modeSupabase': 'Sincronizado con Supabase',
+  'settings.modeHttp': 'Servidor propio',
+  'settings.forgetDevice': 'Olvidar este dispositivo',
+  'settings.useServer': 'Usar este servidor',
+  'settings.httpNote': 'Tu sala vive en este servidor y se sincroniza entre los dos teléfonos en tiempo real.',
   'settings.roomCode': 'Código de la sala',
   'settings.players': 'Integrantes',
   'settings.justYou': 'solo tú',
