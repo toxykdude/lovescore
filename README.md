@@ -93,7 +93,7 @@ Client build variables: `VITE_SERVER_URL` (API base when hosted separately), `VI
 
 ### Deploying
 
-- **Image**: `docker run -d -p 3000:3000 -v lovescore-data:/app/data ghcr.io/toxykdude/lovescore:latest` (built and smoke-tested on every push to `main`; also tagged `sha-<commit>` and `v<version>`).
+- **Image**: `docker run -d -p 3000:3000 -v lovescore-data:/app/data ghcr.io/toxykdude/lovescore:latest` (linux/amd64 + linux/arm64, built and smoke-tested on every push to `main`; also tagged `sha-<commit>` and `v<version>`).
 - **Any Node host** (Render, Railway, Fly, a VPS, a Raspberry Pi): `npm ci && npm run build && npm start`, with a persistent disk on `DATA_DIR`. Put HTTPS in front (Caddy, Traefik, Cloudflare) — the installable PWA and service worker require a secure context; the app itself works over plain HTTP on your LAN.
 - **Static hosts** (GitHub Pages, Vercel, Netlify): demo mode as is, or set `VITE_SERVER_URL` to your server for full sync. Hash routing means no rewrite rules are needed.
 
