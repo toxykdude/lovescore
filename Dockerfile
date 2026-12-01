@@ -1,14 +1,14 @@
 # LoveScore: web app + self-hosted sync server in one image.
 #   docker build -t lovescore . && docker run -p 3000:3000 -v lovescore-data:/app/data lovescore
 # syntax=docker/dockerfile:1
-FROM node:22-book-slim AS build
+FROM node:24-bookworm-slim AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
 RUN npm run build && npm prune --omit=dev
 
-FROM node:22-book-slim
+FROM node:24-bookworm-slim
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3000 \
