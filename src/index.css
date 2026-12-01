@@ -1,0 +1,178 @@
+/*
+ * LoveScore design tokens. Tailwind v4 reads @theme to generate utilities, so
+ * `bg-card`, `text-muted`, `font-display`, `rounded-card` etc. come from here.
+ * Light/dark switching only flips the CSS variables on <html data-theme>.
+ */
+@import 'tailwindcss';
+
+/* Self-hosted variable fonts (latin subset, OFL licence). Stable URLs so they can be preloaded. */
+@font-face {
+  font-family: 'Figtree Variable';
+  font-style: normal;
+  font-weight: 300 900;
+  font-display: swap;
+  src: url('/fonts/figtree-latin-wght-normal.woff2') format('woff2-variations');
+}
+@font-face {
+  font-family: 'Fraunces Variable';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/fraunces-latin-wght-normal.woff2') format('woff2-variations');
+}
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+:root {
+  --bg: #fbf6f2;
+  --card: #ffffff;
+  --ink: #2b2140;
+  --muted: #665d7d;
+  --line: #ebe3ea;
+  --accent: #b5275c; /* 5.0:1 on accent-soft, 5.9:1 on white */
+  --accent-soft: #fde9f0;
+  --on-accent: #ffffff;
+  --good: #1f9d6a;
+  --good-soft: #e4f6ec;
+  --good-text: #15734c;
+  --bad: #e39a2e;
+  --bad-soft: #fdf1dc;
+  --bad-text: #8a5200;
+  --info: #2f80ed;
+  --info-soft: #e6effd;
+  --shadow-card: 0 1px 2px rgb(43 33 64 / 0.04), 0 10px 30px -18px rgb(43 33 64 / 0.25);
+  --shadow-sheet: 0 -12px 40px -12px rgb(43 33 64 / 0.3);
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --bg: #16121f;
+  --card: #221c31;
+  --ink: #f4effa;
+  --muted: #aaa2c3;
+  --line: #342c48;
+  --accent: #ff7aa5;
+  --accent-soft: #3b2030;
+  --on-accent: #2b0f1c;
+  --good: #3ccf8e;
+  --good-soft: #153b2b;
+  --good-text: #5fe0a6;
+  --bad: #f0b350;
+  --bad-soft: #3d2e14;
+  --bad-text: #f6c476;
+  --info: #74abff;
+  --info-soft: #1b2a47;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -18px rgb(0 0 0 / 0.6);
+  --shadow-sheet: 0 -12px 40px -12px rgb(0 0 0 / 0.7);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Figtree Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
+
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-good-text: var(--good-text);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-bad-text: var(--bad-text);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+
+  --radius-card: 1.25rem;
+  --radius-sheet: 1.75rem;
+  --radius-pill: 9999px;
+  --shadow-card: var(--shadow-card);
+  --shadow-sheet: var(--shadow-sheet);
+
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-pop: pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+  --animate-shake: shake 0.4s ease-in-out;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@keyframes pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    /* keep scrolled-to elements clear of the fixed tab bar */
+    scroll-padding-bottom: calc(env(safe-area-inset-bottom) + 5rem);
+  }
+  body {
+    @apply bg-bg text-ink font-sans antialiased;
+    min-height: 100dvh;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  button,
+  [role='button'] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 3px solid var(--info);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer utilities {
+  /* Skeleton placeholder */
+  .skeleton {
+    background: linear-gradient(90deg, var(--line) 25%, color-mix(in srgb, var(--line) 60%, transparent) 50%, var(--line) 75%) 0 0 / 200% 100%;
+    @apply animate-shimmer rounded-xl;
+  }
+  .text-balance {
+    text-wrap: balance;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
