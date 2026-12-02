@@ -23,12 +23,12 @@ Open the link on both phones. One of you creates the room and shares the 6-lette
 
 **Just want to look?** `npm run dev` starts demo mode with a seeded couple and no backend. The static build also runs on any static host in that mode — https://toxykdude.github.io/lovescore/ is the demo.
 
-**Prefer a managed backend?** Supabase works too: create a project, paste `supabase/all-in-one.sql` into its SQL editor and run it once (then Auth → Providers → Email enabled), and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as repository secrets so Pages builds with sync. See [Backends](#backends).
+**Prefer a managed backend?** Supabase works too: create a project, paste `supabase/all-in-one.sql` into its SQL editor and run it once (Auth → Providers → Email is on by default), then set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as **repository secrets** — the Pages workflow passes them into the build, so the next deploy has real sync. Both of you sign up with email, then pair by code. See [Backends](#backends).
 
 ## Verify it works
 
 ```bash
-npm test            # 110 tests: scoring, i18n, recap, export, queue, repository contract ×3, SQL + RLS, server
+npm test            # 114 tests: scoring, i18n, recap, export, queue, repository contract ×3, SQL + RLS, server
 npm run test:e2e    # 27 browser tests: demo flows, two phones pairing + live sync, offline, WCAG, PWA
 ```
 
@@ -75,7 +75,7 @@ The UI talks to one `Repository` interface; three implementations sit behind it 
 |---------|------|-------------------------|
 | **Self-hosted server** (default when served by the server, or with `VITE_SERVER_URL`) | You want one command and no third party | Secret member tokens: creating or joining a room hands your phone a 256-bit token; only the two tokens can read or write the room. SQLite stores hashes, never tokens. |
 | **Local demo** (no backend) | Trying it out, or static hosting | Per-device; each phone is its own room |
-| **Supabase** (`VITE_SUPABASE_URL` + anon key) | Managed hosting, no server of your own | Accounts + Postgres row-level security |
+| **Supabase** (`VITE_SUPABASE_URL` + anon key) | Managed hosting, no server of your own | Accounts + Postgres row-level security. Realtime goes through a small `room_events` notification table, because Supabase does not apply RLS to DELETE events on published tables — only RLS-checked INSERT pings reach the two members. |
 
 The app detects a same-origin server at startup (`/api/health`) and uses it automatically; that is why `npm start` needs no configuration.
 
@@ -119,6 +119,7 @@ Client build variables: `VITE_SERVER_URL` (API base when hosted separately), `VI
 | Unit | `npm run test:ui` | Scoring after edits/disputes/forgiveness/deletes, ranges, streaks, kindness ratio, charts, recap, i18n, CSV escaping, offline queue, error mapping, repository contract (local backend) |
 | SQL | `npm run test:sql` | Migrations on real Postgres: RLS isolation, two-member lock, storage scope, dispute→accept→forgive permissions, daily cap, peace treaty, audit trail, Spanish seed |
 | Server | `npm run test:server` | The full repository contract over HTTP, realtime delivery, photos, auth, rate limiting, static serving, CSP |
+| Supabase (live) | `TEST_*` env vars, then `npx vitest run --project supabase` | The same repository contract against a real project (three fresh accounts) |
 | E2E | `npm run test:e2e` | Demo flows in a real browser, **two browser contexts pairing by code and syncing live against the self-hosted server**, offline, language switch, axe (0 WCAG A/AA violations), service worker offline reload |
 
 ### Project layout
@@ -136,7 +137,7 @@ e2e/               Playwright + axe (demo and self-hosted targets)
 
 ## What is not verified here
 
-- The Supabase backend is implemented and every rule it relies on is tested on real PostgreSQL, but no live project was available: sign-up email, magic links and Supabase Realtime were not exercised end to end. `src/lib/repo/supabase.test.ts` runs the contract against a real project when you provide the `TEST_*` variables.
+- The Supabase backend has been verified against a live project: the repository contract, Realtime delivery between two members (inserts, updates and deletes; outsiders receive nothing) and the deployed site syncing two browser sessions. Email confirmation links were not exercised (test accounts were created directly in the database).
 - Magic-link redirects assume the site root; set `emailRedirectTo` if you host under a sub-path.
 - The weekly recap is computed on open (no push notifications).
 
