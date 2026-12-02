@@ -1,7 +1,8 @@
 # Builds the app and publishes it to GitHub Pages at https://<owner>.github.io/<repo>/.
 # Hash routing means every route resolves to the same index.html, so no 404
-# rewrite is needed. Demo mode needs no secrets; to enable Supabase sync add the
-# two VITE_* variables as repository secrets.
+# rewrite is needed. Demo mode needs no secrets. For real two-phone sync add
+# VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (or VITE_SERVER_URL to your own
+# server) as repository secrets; they are passed to the build below.
 name: Deploy to GitHub Pages
 
 on:
@@ -23,6 +24,11 @@ jobs:
     runs-on: ubuntu-latest
     env:
       BASE_PATH: /${{ github.event.repository.name }}/
+      # Optional managed backend (Settings -> Secrets and variables -> Actions).
+      # Without these the site builds in demo mode.
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+      VITE_SERVER_URL: ${{ secrets.VITE_SERVER_URL }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
