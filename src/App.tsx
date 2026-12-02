@@ -28,8 +28,8 @@ export default function App() {
             <ScrollToTop />
             <Suspense fallback={<div className="mx-auto max-w-md px-4 pt-3"><HomeSkeleton /></div>}>
             <Routes>
-              <Route path="/auth" element={<AuthPage />} />
-              <Route path="/pair" element={<PairPage />} />
+              <Route path="/auth" element={<AuthGate />} />
+              <Route path="/pair" element={<PairGate />} />
               <Route path="/join" element={<PairPage />} />
               <Route element={<RequireRoom />}>
                 <Route element={<Shell />}>
@@ -50,6 +50,21 @@ export default function App() {
       </ToastProvider>
     </ErrorBoundary>
   )
+}
+
+/** Sign-in is only for people without a session; anyone signed in is sent on to their room. */
+function AuthGate() {
+  const { status } = useRoom()
+  if (status === 'loading') return <div className="mx-auto max-w-md px-4 pt-3" aria-busy="true" aria-label="Loading"><HomeSkeleton /></div>
+  if (status === 'anon') return <AuthPage />
+  return <Navigate to="/" replace />
+}
+
+/** Pairing screen: once you have a room, the home screen takes over. */
+function PairGate() {
+  const { status } = useRoom()
+  if (status === 'ready') return <Navigate to="/" replace />
+  return <PairPage />
 }
 
 /** Hash routing keeps the scroll position; every page should start at the top. */
