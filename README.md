@@ -23,7 +23,7 @@ Open the link on both phones. One of you creates the room and shares the 6-lette
 
 **Just want to look?** `npm run dev` starts demo mode with a seeded couple and no backend. The static build also runs on any static host in that mode — https://toxykdude.github.io/lovescore/ is the demo.
 
-**Prefer a managed backend?** Supabase works too: create a project, run the four files in `supabase/migrations/` in the SQL editor (Auth → Email enabled), then set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. See [Backends](#backends).
+**Prefer a managed backend?** Supabase works too: create a project, paste `supabase/all-in-one.sql` into its SQL editor and run it once (then Auth → Providers → Email enabled), and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as repository secrets so Pages builds with sync. See [Backends](#backends).
 
 ## Verify it works
 
