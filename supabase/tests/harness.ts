@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { PGlite } from '@electric-sql/pglite'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const migrations = ['0001_schema.sql', '0002_guardrails.sql', '0003_storage.sql', '0004_realtime.sql']
+const migrations = ['0001_schema.sql', '0002_guardrails.sql', '0003_storage.sql', '0004_realtime.sql', '0005_audit_fix.sql', '0006_realtime_deletes.sql', '0007_room_events.sql']
 
 export const sql = (name: string) => readFileSync(join(here, name), 'utf8')
 export const migrationSql = () => migrations.map((m) => readFileSync(join(here, '..', 'migrations', m), 'utf8'))
@@ -30,7 +30,7 @@ export interface SqlDriver {
   close(): Promise<void>
 }
 
-const TABLES = ['audit_log', 'entries', 'rewards', 'categories', 'users', 'couples', 'storage.objects', 'storage.buckets', 'auth.users']
+const TABLES = ['room_events', 'audit_log', 'entries', 'rewards', 'categories', 'users', 'couples', 'storage.objects', 'storage.buckets', 'auth.users']
 
 type Runner = {
   // Multi-statement scripts (migrations). Simple protocol, no parameters.

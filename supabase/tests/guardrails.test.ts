@@ -246,10 +246,37 @@ describe('guardrails and dispute/forgive flow', () => {
     expect(rewards[0]!.title).toBe('Quien pierda planea la próxima cita')
   })
 
-  it('publishes the realtime tables', async () => {
+  it('can delete a room together with its audit trail', async () => {
+    const log = await db.as(U.a, (tx) => tx.rows<{ id: number }>('select id from audit_log'))
+    expect(log.length).toBeGreaterThan(0)
+    // Clients hold no DELETE grant on couples: the database itself refuses (and with it the whole trail cascade).
+    await expect(db.as(U.a, (tx) => tx.rows('delete from couples returning id'))).rejects.toThrow()
+    expect((await db.rows('delete from couples returning id')).length).toBe(1) // the owner can
+    expect(await db.rows('select id from audit_log')).toEqual([])
+    expect(await db.rows('select id from categories')).toEqual([])
+  })
+
+  it('notifies the room through room_events only (content tables stay out of the publication)', async () => {
+    await db.as(U.b, (tx) => tx.rows<{ n: number }>('select count(*)::int as n from room_events')) // beforeEach already paired the couple
+    await logEntry(db, U.a, { couple: couple.id, actor: U.a, target: U.b, points: 3 })
+    await db.as(U.a, (tx) => tx.rows("update entries set points = 4 where couple_id = $1", [couple.id]))
+    await db.as(U.a, (tx) => tx.rows('delete from entries'))
+    const kinds = await db.as(U.b, (tx) => tx.rows<{ kind: string }>('select kind from room_events order by at'))
+    expect(kinds.map((k) => k.kind)).toEqual(expect.arrayContaining(['entries:insert', 'entries:update', 'entries:delete']))
+    // Only members see their room's pings; outsiders see nothing.
+    expect(await db.as(U.c, (tx) => tx.rows('select id from room_events'))).toEqual([])
+    const tables = await db.rows<{ tablename: string }>("select tablename from pg_publication_tables where pubname='supabase_realtime'")
+    expect(tables.map((t) => t.tablename)).toEqual(['room_events'])
+    expect((await db.rows<{ relreplident: string }>("select relreplident from pg_class where oid = 'public.entries'::regclass"))[0]!.relreplident).toBe('d')
+    // Deleting the room takes its pings with it (no FK violation from the notify trigger).
+    expect((await db.rows('delete from couples returning id')).length).toBe(1)
+    expect(await db.rows('select id from room_events')).toEqual([])
+  })
+
+  it('publishes only the notification table', async () => {
     const tables = await db.rows<{ tablename: string }>(
       "select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by tablename",
     )
-    expect(tables.map((t) => t.tablename)).toEqual(['categories', 'couples', 'entries', 'rewards', 'users'])
+    expect(tables.map((t) => t.tablename)).toEqual(['room_events'])
   })
 })

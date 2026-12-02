@@ -61,9 +61,10 @@ export class WriteQueue<T extends { id: string }> {
   }
 }
 
-/** True when the browser is offline or the error looks like a network failure. */
+/** True when the browser is offline or the error looks like a network failure
+ *  (works for Error instances and plain PostgREST error objects alike). */
 export function isNetworkError(err: unknown): boolean {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return true
-  const msg = err instanceof Error ? err.message : String(err ?? '')
+  const msg = typeof err === 'string' ? err : err && typeof err === 'object' && typeof (err as { message?: unknown }).message === 'string' ? (err as { message: string }).message : String(err ?? '')
   return /fetch|network|offline|timeout|Load failed/i.test(msg)
 }

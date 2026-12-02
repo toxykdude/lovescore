@@ -20,6 +20,10 @@ import type {
   Status,
 } from '../types'
 import { errorCode, friendlyMessage } from './errors'
+
+// Data errors keep their raw `CODE: detail` text (like the other backends);
+// the UI translates them. Only auth errors are made human here, because the
+// sign-in screen shows them directly.
 import { fail, ok, type Repository, type Result } from './types'
 import { newId } from '../id'
 import { getLocale } from '../../i18n/core'
@@ -121,20 +125,21 @@ export class SupabaseRepository implements Repository {
   }
   async createRoom(displayName: string): Promise<Result<Couple>> {
     const { data, error } = await this.client.rpc('create_couple', { p_display_name: displayName, p_locale: getLocale() })
-    return error ? fail(friendlyMessage(error)) : ok(data as unknown as Couple)
+    return error ? fail(error.message) : ok(data as unknown as Couple)
   }
   async joinRoom(code: string, displayName: string): Promise<Result<Couple>> {
     const { data, error } = await this.client.rpc('join_couple', { p_invite_code: code, p_display_name: displayName })
-    return error ? fail(friendlyMessage(error)) : ok(data as unknown as Couple)
+    return error ? fail(error.message) : ok(data as unknown as Couple)
   }
 
   subscribe(onChange: () => void) {
     const cid = this.coupleId
-    const channel = this.client.channel(`room:${cid ?? 'me'}`)
-    for (const table of ['entries', 'categories', 'rewards', 'users', 'couples']) {
-      const filter = table === 'couples' ? `id=eq.${cid}` : `couple_id=eq.${cid}`
-      channel.on('postgres_changes', { event: '*', schema: 'public', table, filter }, onChange)
-    }
+    // Realtime goes through the notification table (migration 0007): every
+    // change in the room inserts a room_events row, and INSERT events are
+    // RLS-checked, so only members receive them. The caller reloads the room.
+    const channel = this.client
+      .channel(`room:${cid ?? 'me'}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'room_events', filter: `couple_id=eq.${cid}` }, onChange)
     channel.subscribe()
     return () => void this.client.removeChannel(channel)
   }
@@ -144,7 +149,7 @@ export class SupabaseRepository implements Repository {
     const uid = await this.uid()
     if (!uid) return fail('UNAUTHENTICATED: sign in first')
     const { error } = await this.client.from('users').update(patch).eq('id', uid)
-    return error ? fail(friendlyMessage(error)) : ok(undefined)
+    return error ? fail(error.message) : ok(undefined)
   }
 
   // ------------------------------------------------------------------ entries
@@ -189,7 +194,7 @@ export class SupabaseRepository implements Repository {
         this.queueListeners.forEach((l) => l())
         return ok(entry)
       }
-      return fail(friendlyMessage(error))
+      return fail(error.message)
     }
     return ok(data as Entry)
   }
@@ -212,10 +217,10 @@ export class SupabaseRepository implements Repository {
       const { error } = await this.client.from('entries').insert(item.row).select().single()
       if (!error || errorCode(error)) {
         // Landed, or rejected by a rule (cap, treaty): either way it leaves the queue.
-        if (error) refused.push({ id: item.id, error: friendlyMessage(error) })
+        if (error) refused.push({ id: item.id, error: error.message })
         this.queue.remove(item.id)
       } else if (!isNetworkError(error)) {
-        refused.push({ id: item.id, error: friendlyMessage(error) })
+        refused.push({ id: item.id, error: error.message })
         this.queue.remove(item.id)
       }
     }
@@ -225,16 +230,16 @@ export class SupabaseRepository implements Repository {
 
   async updateEntry(id: string, patch: EntryPatch): Promise<Result<Entry>> {
     const { data, error } = await this.client.from('entries').update(patch).eq('id', id).select().single()
-    return error ? fail(friendlyMessage(error)) : ok(data as Entry)
+    return error ? fail(error.message) : ok(data as Entry)
   }
   async setEntryStatus(id: string, status: Status, comment?: string): Promise<Result<Entry>> {
     const patch = status === 'disputed' ? { status, dispute_note: comment ?? '' } : { status, dispute_note: null }
     const { data, error } = await this.client.from('entries').update(patch).eq('id', id).select().single()
-    return error ? fail(friendlyMessage(error)) : ok(data as Entry)
+    return error ? fail(error.message) : ok(data as Entry)
   }
   async deleteEntry(id: string): Promise<Result> {
     const { error, count } = await this.client.from('entries').delete({ count: 'exact' }).eq('id', id)
-    if (error) return fail(friendlyMessage(error))
+    if (error) return fail(error.message)
     return count === 0 ? fail('ONLY_LOGGER: only the person who logged this can delete it') : ok(undefined)
   }
 
@@ -246,11 +251,11 @@ export class SupabaseRepository implements Repository {
       ? this.client.from('categories').update(row).eq('id', input.id).select().single()
       : this.client.from('categories').insert(row).select().single()
     const { data, error } = await q
-    return error ? fail(friendlyMessage(error)) : ok(data as Category)
+    return error ? fail(error.message) : ok(data as Category)
   }
   async deleteCategory(id: string): Promise<Result> {
     const { error } = await this.client.from('categories').delete().eq('id', id)
-    return error ? fail(friendlyMessage(error)) : ok(undefined)
+    return error ? fail(error.message) : ok(undefined)
   }
   async saveReward(input: RewardInput): Promise<Result<Reward>> {
     const cid = await this.requireCouple()
@@ -259,33 +264,35 @@ export class SupabaseRepository implements Repository {
       ? this.client.from('rewards').update(row).eq('id', input.id).select().single()
       : this.client.from('rewards').insert(row).select().single()
     const { data, error } = await q
-    return error ? fail(friendlyMessage(error)) : ok(data as Reward)
+    return error ? fail(error.message) : ok(data as Reward)
   }
   async deleteReward(id: string): Promise<Result> {
     const { error } = await this.client.from('rewards').delete().eq('id', id)
-    return error ? fail(friendlyMessage(error)) : ok(undefined)
+    return error ? fail(error.message) : ok(undefined)
   }
   async claimReward(id: string): Promise<Result> {
     const uid = await this.uid()
     const { error } = await this.client.from('rewards').update({ claimed_by: uid, claimed_at: new Date().toISOString() }).eq('id', id)
-    return error ? fail(friendlyMessage(error)) : ok(undefined)
+    return error ? fail(error.message) : ok(undefined)
   }
   async unclaimReward(id: string): Promise<Result> {
     const { error } = await this.client.from('rewards').update({ claimed_by: null, claimed_at: null }).eq('id', id)
-    return error ? fail(friendlyMessage(error)) : ok(undefined)
+    return error ? fail(error.message) : ok(undefined)
   }
 
   // ------------------------------------------------------------------ health
   async setFrozen(frozen: boolean): Promise<Result> {
     const { error } = await this.client.rpc('set_frozen', { p_frozen: frozen })
-    return error ? fail(friendlyMessage(error)) : ok(undefined)
+    return error ? fail(error.message) : ok(undefined)
   }
   async resetSeason(): Promise<Result> {
     const { error } = await this.client.rpc('reset_season')
-    return error ? fail(friendlyMessage(error)) : ok(undefined)
+    return error ? fail(error.message) : ok(undefined)
   }
   async loadAudit(): Promise<AuditRow[]> {
-    const cid = await this.requireCouple()
+    // Users without a room (or outsiders) simply have nothing to see.
+    const cid = this.coupleId ?? (await this.loadRoom())?.couple.id ?? null
+    if (!cid) return []
     const { data, error } = await this.client.from('audit_log').select('*').eq('couple_id', cid).order('id', { ascending: false }).limit(300)
     if (error) throw toError(error)
     return data as AuditRow[]
@@ -294,11 +301,11 @@ export class SupabaseRepository implements Repository {
   // ------------------------------------------------------------------ demo
   async loadDemo(): Promise<Result> {
     const { error } = await this.client.rpc('seed_demo')
-    return error ? fail(friendlyMessage(error)) : ok(undefined)
+    return error ? fail(error.message) : ok(undefined)
   }
   async removeDemo(): Promise<Result<number>> {
     const { data, error } = await this.client.rpc('remove_demo')
-    return error ? fail(friendlyMessage(error)) : ok(Number(data ?? 0))
+    return error ? fail(error.message) : ok(Number(data ?? 0))
   }
 
   // ------------------------------------------------------------------ photos
@@ -306,7 +313,7 @@ export class SupabaseRepository implements Repository {
     const cid = await this.requireCouple()
     const path = `${cid}/${entryId}.jpg`
     const { error } = await this.client.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: true })
-    return error ? fail(friendlyMessage(error)) : ok(path)
+    return error ? fail(error.message) : ok(path)
   }
   async photoUrl(path: string | null): Promise<string | null> {
     if (!path) return null

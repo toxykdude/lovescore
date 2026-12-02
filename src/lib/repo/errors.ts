@@ -37,10 +37,16 @@ const AUTH_MESSAGES: Array<[RegExp, MessageKey]> = [
   [/rate limit/i, 'err.RATE_LIMIT'],
 ]
 
+/** Error text from anything: Error instances, plain PostgREST error objects ({ message, code }), strings. */
+export function errorMessage(err: unknown): string {
+  if (typeof err === 'string') return err
+  if (err && typeof err === 'object' && typeof (err as { message?: unknown }).message === 'string') return (err as { message: string }).message
+  return ''
+}
+
 /** The stable code of a database error, or null when it is not one of ours. */
 export function errorCode(err: unknown): Code | null {
-  const msg = err instanceof Error ? err.message : typeof err === 'string' ? err : ''
-  const code = msg.split(':')[0]?.trim().toUpperCase() ?? ''
+  const code = errorMessage(err).split(':')[0]?.trim().toUpperCase() ?? ''
   return (CODES as readonly string[]).includes(code) ? (code as Code) : null
 }
 
@@ -48,7 +54,7 @@ export function friendlyMessage(err: unknown): string {
   const code = errorCode(err)
   if (code) return t(`err.${code}` as MessageKey)
   if (isNetworkError(err)) return t('err.NETWORK')
-  const msg = err instanceof Error ? err.message : ''
+  const msg = errorMessage(err)
   const auth = AUTH_MESSAGES.find(([re]) => re.test(msg))
   if (auth) return t(auth[1])
   return msg || t('err.generic')

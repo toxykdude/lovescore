@@ -101,6 +101,14 @@ declare
   new_j jsonb := to_jsonb(new);
   old_j jsonb := to_jsonb(old);
 begin
+  -- When the room itself is deleted, its children go with it: the cascade is
+  -- not audited (the trail lives and dies with the room). Direct deletes of
+  -- entries, categories, rewards or profiles are audited as usual.
+  if tg_op = 'DELETE' and not exists (
+    select 1 from public.couples where id = coalesce(old_j ->> 'couple_id', old_j ->> 'id')::uuid
+  ) then
+    return coalesce(new, old);
+  end if;
   insert into public.audit_log(couple_id, table_name, record_id, action, by_user, detail)
   values (
     coalesce(new_j ->> 'couple_id', old_j ->> 'couple_id', new_j ->> 'id', old_j ->> 'id')::uuid,

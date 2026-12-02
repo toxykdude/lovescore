@@ -1,4 +1,4 @@
--- LoveScore: full database setup in one paste (same content as 0001-0004, in order).
+-- LoveScore: full database setup in one paste (same content as 0001-0007, in order).
 -- Supabase: SQL Editor -> New query -> paste everything -> Run.
 
 -- ============================================================================
@@ -298,6 +298,14 @@ declare
   new_j jsonb := to_jsonb(new);
   old_j jsonb := to_jsonb(old);
 begin
+  -- When the room itself is deleted, its children go with it: the cascade is
+  -- not audited (the trail lives and dies with the room). Direct deletes of
+  -- entries, categories, rewards or profiles are audited as usual.
+  if tg_op = 'DELETE' and not exists (
+    select 1 from public.couples where id = coalesce(old_j ->> 'couple_id', old_j ->> 'id')::uuid
+  ) then
+    return coalesce(new, old);
+  end if;
   insert into public.audit_log(couple_id, table_name, record_id, action, by_user, detail)
   values (
     coalesce(new_j ->> 'couple_id', old_j ->> 'couple_id', new_j ->> 'id', old_j ->> 'id')::uuid,
@@ -567,3 +575,120 @@ begin
 end $$;
 
 
+-- ============================================================================
+-- 0005_audit_fix.sql
+-- ============================================================================
+
+-- 0005: deleting a room was impossible: every child table's DELETE trigger
+-- wrote an audit row referencing the couple that was being removed (FK
+-- violation). The audit function now skips DELETEs that are part of a room's
+-- cascade, and keeps auditing direct deletes. Re-applies the function for
+-- projects that already ran 0001-0004.
+create or replace function public.audit_record() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  new_j jsonb := to_jsonb(new);
+  old_j jsonb := to_jsonb(old);
+begin
+  -- When the room itself is deleted, its children go with it: the cascade is
+  -- not audited (the trail lives and dies with the room). Direct deletes of
+  -- entries, categories, rewards or profiles are audited as usual.
+  if tg_op = 'DELETE' and not exists (
+    select 1 from public.couples where id = coalesce(old_j ->> 'couple_id', old_j ->> 'id')::uuid
+  ) then
+    return coalesce(new, old);
+  end if;
+  insert into public.audit_log(couple_id, table_name, record_id, action, by_user, detail)
+  values (
+    coalesce(new_j ->> 'couple_id', old_j ->> 'couple_id', new_j ->> 'id', old_j ->> 'id')::uuid,
+    tg_table_name,
+    coalesce(new_j ->> 'id', old_j ->> 'id')::uuid,
+    lower(tg_op),
+    auth.uid(),
+    jsonb_build_object('old', old_j, 'new', new_j)
+  );
+  return coalesce(new, old);
+end $$;
+
+
+-- ============================================================================
+-- 0006_realtime_deletes.sql
+-- ============================================================================
+
+-- 0006: Realtime delivers DELETE events only when the removed row is in the WAL.
+-- With the default REPLICA IDENTITY only the primary key is logged, so the
+-- SELECT policy (which filters on couple_id) cannot be evaluated and deletes
+-- never reach the other phone. These tables are tiny; FULL costs nothing.
+alter table public.entries    replica identity full;
+alter table public.categories replica identity full;
+alter table public.rewards    replica identity full;
+alter table public.users      replica identity full;
+alter table public.couples    replica identity full;
+
+
+-- ============================================================================
+-- 0007_room_events.sql
+-- ============================================================================
+
+-- 0007: realtime through a notification table instead of the content tables.
+--
+-- Why: Supabase Realtime does not apply RLS to DELETE events (the row is gone,
+-- so access cannot be checked). Publishing the content tables meant every
+-- client of the project received a DELETE signal for every room. With a tiny
+-- per-room notification table, clients only ever receive INSERT events, and
+-- those are RLS-checked: only the two members see their room's pings. The
+-- client reloads the room on each ping, so deletes are covered too.
+
+create table if not exists public.room_events (
+  id         uuid primary key default gen_random_uuid(), -- random: nothing to infer from a leaked id
+  couple_id  uuid not null references public.couples on delete cascade,
+  kind       text not null,
+  at         timestamptz not null default now()
+);
+create index if not exists room_events_couple_idx on public.room_events(couple_id, at desc);
+
+alter table public.room_events enable row level security;
+drop policy if exists room_events_select on public.room_events;
+create policy room_events_select on public.room_events
+  for select to authenticated using (couple_id = public.my_couple_id());
+grant select on public.room_events to authenticated;
+
+create or replace function public.room_notify() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  new_j jsonb := to_jsonb(new);
+  old_j jsonb := to_jsonb(old);
+begin
+  -- A room's own cascade is not announced (the room is gone; see 0005).
+  if tg_op = 'DELETE' and not exists (
+    select 1 from public.couples where id = coalesce(old_j ->> 'couple_id', old_j ->> 'id')::uuid
+  ) then
+    return coalesce(new, old);
+  end if;
+  insert into public.room_events(couple_id, kind)
+  values (
+    coalesce(new_j ->> 'couple_id', old_j ->> 'couple_id', new_j ->> 'id', old_j ->> 'id')::uuid,
+    tg_table_name || ':' || lower(tg_op)
+  );
+  return coalesce(new, old);
+end $$;
+
+drop trigger if exists entries_room_notify_t    on public.entries;
+drop trigger if exists categories_room_notify_t on public.categories;
+drop trigger if exists rewards_room_notify_t    on public.rewards;
+drop trigger if exists couples_room_notify_t    on public.couples;
+drop trigger if exists users_room_notify_t      on public.users;
+create trigger entries_room_notify_t    after insert or update or delete on public.entries    for each row execute function public.room_notify();
+create trigger categories_room_notify_t after insert or update or delete on public.categories for each row execute function public.room_notify();
+create trigger rewards_room_notify_t    after insert or update or delete on public.rewards    for each row execute function public.room_notify();
+create trigger couples_room_notify_t    after insert or update or delete on public.couples    for each row execute function public.room_notify();
+create trigger users_room_notify_t      after insert or update or delete on public.users      for each row execute function public.room_notify();
+
+-- Content tables leave the publication (0006's replica identity is no longer needed either).
+alter publication supabase_realtime drop table public.entries, public.categories, public.rewards, public.couples, public.users;
+alter publication supabase_realtime add table public.room_events;
+alter table public.entries    replica identity default;
+alter table public.categories replica identity default;
+alter table public.rewards    replica identity default;
+alter table public.users      replica identity default;
+alter table public.couples    replica identity default;

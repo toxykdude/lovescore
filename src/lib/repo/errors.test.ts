@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { errorCode, friendlyMessage } from './errors'
+import { isNetworkError } from '../queue'
+
+describe('plain PostgREST error objects (what supabase-js returns)', () => {
+  it('expose their code and message without being Error instances', () => {
+    const err = { message: 'DAILY_CAP: that is enough', code: 'P0001', details: null, hint: null }
+    expect(err instanceof Error).toBe(false)
+    expect(errorCode(err)).toBe('DAILY_CAP')
+    expect(friendlyMessage(err)).toContain('hug')
+  })
+  it('are recognised as network failures', () => {
+    expect(isNetworkError({ message: 'TypeError: Failed to fetch', details: '' })).toBe(true)
+  })
+})
 
 describe('friendlyMessage', () => {
   it('maps database guard codes to warm messages', () => {
