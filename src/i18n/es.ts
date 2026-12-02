@@ -400,6 +400,8 @@ export const es: Record<keyof typeof en, string> = {
   'auth.confirmEmail': 'Casi listo: confirma tu correo y luego inicia sesión.',
   'auth.accountCreated': 'Cuenta creada. Ahora prepara tu sala.',
   'auth.checkInbox': 'Revisa tu correo: el enlace te inicia sesión.',
+  'auth.linkExpired': 'Ese enlace ha caducado o ya se usó (algunos buzones abren los enlaces automáticamente). Pide uno nuevo o inicia sesión con tu contraseña.',
+  'auth.linkFailed': 'El enlace no funcionó: {description}',
   'pair.docTitle': 'Unirse',
   'pair.heading': 'Prepara tu sala',
   'pair.body': 'Uno crea la sala y el otro se une con el código. Solo hay sitio para dos.',

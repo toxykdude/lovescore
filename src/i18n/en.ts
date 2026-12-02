@@ -398,6 +398,8 @@ export const en = {
   'auth.confirmEmail': 'Almost there — confirm your email, then sign in.',
   'auth.accountCreated': 'Account created. Set up your room next.',
   'auth.checkInbox': 'Check your inbox — the link signs you in.',
+  'auth.linkExpired': 'That email link has expired or was already used (some inboxes pre-open links). Request a new one, or just sign in with your password.',
+  'auth.linkFailed': 'The email link did not work: {description}',
   'pair.docTitle': 'Pair up',
   'pair.heading': 'Set up your room',
   'pair.body': 'One creates the room, the other joins with the code. It only ever holds the two of you.',

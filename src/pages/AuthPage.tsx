@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Mail } from 'lucide-react'
 import { useRoom } from '../state/RoomProvider'
@@ -10,6 +10,17 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 type Mode = 'signin' | 'signup' | 'magic'
 
+/** Supabase redirects to `#error=…&error_description=…` when an email link fails (expired or already used). */
+export function readAuthUrlError(translate: (key: 'auth.linkExpired' | 'auth.linkFailed', params?: Record<string, string>) => string, hash = typeof location !== 'undefined' ? location.hash : ''): string | null {
+  const query = hash.includes('?') ? hash.split('?')[1]! : hash.replace(/^#/, '')
+  const params = new URLSearchParams(query)
+  if (!params.get('error')) return null
+  const description = params.get('error_description') ?? ''
+  return params.get('error_code') === 'otp_expired' || /expired|invalid/i.test(description)
+    ? translate('auth.linkExpired')
+    : translate('auth.linkFailed', { description })
+}
+
 /** Shown only in Supabase mode. Demo mode signs you in automatically. */
 export function AuthPage() {
   const { t } = useT()
@@ -18,7 +29,12 @@ export function AuthPage() {
   const [mode, setMode] = useState<Mode>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(() => readAuthUrlError(t))
+  // Show the link error once, then clean the address bar so a refresh doesn't repeat it.
+  useEffect(() => {
+    if (error && location.hash.includes('error=')) history.replaceState(null, '', location.pathname + location.search + '#/auth')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const [info, setInfo] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
